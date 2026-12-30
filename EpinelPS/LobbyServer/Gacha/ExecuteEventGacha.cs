@@ -142,6 +142,7 @@ public class ExecuteEventGacha : LobbyMessage
         user.GachaDailyFreePulls.Add(req.EventId);
 
         user.AddGachaPullCount(bannerID, numberOfPulls);
+        user.AddTrigger(Trigger.GachaCharacter, numberOfPulls);
         
         JsonDb.Save();
 

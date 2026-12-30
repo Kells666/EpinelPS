@@ -21,6 +21,7 @@ public class Present : LobbyMessage
         }
 
         int totalExpGained = 0;
+        int giftCount = 0;
         CharacterRecord? characterRecord = GameData.Instance.CharacterTable.Values.FirstOrDefault(x => x.NameCode == req.NameCode);
 
         foreach (NetItemData item in req.Items)
@@ -55,6 +56,7 @@ public class Present : LobbyMessage
                 DbItemData? userItem = user.Items.FirstOrDefault(x => x.ItemType == item.Tid);
                 if (userItem != null)
                 {
+                    giftCount += Math.Min(item.Count, (int)userItem.Count);
                     userItem.Count -= item.Count;
                     if (userItem.Count <= 0)
                     {
@@ -79,6 +81,9 @@ public class Present : LobbyMessage
         {
             user.AddTrigger(Trigger.CharacterAttractiveLevelMax, bondInfo.Lv, req.NameCode);
         }
+
+        if (giftCount > 0)
+            user.AddTrigger(Trigger.CharacterAttractivePresent, giftCount);
 
         response.Attractive = bondInfo;
         response.Exp = new NetIncreaseExpData

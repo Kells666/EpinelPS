@@ -52,6 +52,8 @@ public class GetProductList : LobbyMessage
             });
         }
 
+        response.BuyDataList.AddRange(FreePackageHelper.GetBuyDataList(GetUser()));
+
         await WriteDataAsync(response);
     }
 }

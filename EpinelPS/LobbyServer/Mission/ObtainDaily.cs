@@ -45,6 +45,7 @@ public class ObtainDaily : LobbyMessage
 
         user.AddTrigger(Trigger.PointRewardDaily, total_points);
         user.ResetableData.DailyMissionPoints += total_points;
+        Guild.Unions.AddActivity(user, total_points);
 
         response.Reward = NetUtils.MergeRewards(rewards, user);
         response.EventBonusReward = new() { PassPoint = new() };

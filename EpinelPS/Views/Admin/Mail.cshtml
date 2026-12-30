@@ -116,6 +116,8 @@
     </div>
 </div>
 
+<div id="itemPicker" style="display: none;"></div>
+
 <!-- 自定义弹窗 -->
 <div id="adminuiAlert" class="adminui-modal" style="display: none;">
     <div class="adminui-modal-content" style="max-width: 500px;">
@@ -136,6 +138,14 @@
 </div>
 
 <style>
+    #itemPicker {
+        position: fixed; z-index: 1040; max-height: 250px; overflow-y: auto; padding: 4px;
+        background-color: var(--adminui-dark); color: var(--adminui-light);
+        border: 1px solid var(--adminui-primary); border-radius: var(--radius-sm); font-size: 0.9rem;
+    }
+    .item-picker-option { padding: 6px 8px; cursor: pointer; }
+    .item-picker-option:hover { background-color: rgba(56, 178, 121, 0.3); }
+
     /* ===== 表格样式（覆盖默认） ===== */
     .adminui-table {
         background-color: var(--adminui-gray-dark);
@@ -485,8 +495,8 @@
         return `
             <td>${generateRewardTypeSelect(typeValue)}</td>
             <td>
-                <input type="text" class="form-control form-control-sm item-id-input" placeholder="${i18n.t('mail.searchOrEnterId')}" list="itemList_${idx}" data-row="${idx}" />
-                <datalist id="itemList_${idx}"></datalist>
+                <input type="text" class="form-control form-control-sm item-id-input" placeholder="${i18n.t('mail.searchOrEnterId')}" autocomplete="off" data-row="${idx}" />
+                <small class="item-name-label text-muted"></small>
             </td>
             <td><input type="text" class="form-control form-control-sm" placeholder="${i18n.t('mail.quantity')}" /></td>
             <td><button type="button" class="btn btn-danger btn-sm" onclick="removeRow(this)"><i class="fas fa-times"></i></button></td>
@@ -541,34 +551,112 @@
             idInput.value = '';
             return;
         }
-        idInput.placeholder = i18n.t('mail.searching');
         idInput.value = '';
+        row.querySelector('.item-name-label').textContent = '';
         loadItems(type, row);
     }
 
-    function loadItems(type, row) {
-        var idInput = row.querySelector('.item-id-input');
-        var listId = idInput.getAttribute('list');
-        var datalist = document.getElementById(listId);
-        if (!datalist) return;
+    // ---- Name search: type a name (Chinese works in any panel language) or an ID, then pick ----
+    const itemCatalogs = {};
+    let pickerInput = null;
 
-        // Fetch items from API
-        fetch('/adminapi/searchGameData?type=' + type + '&q=&lang=' + encodeURIComponent(localStorage.getItem('adminui_lang') || 'en'))
-            .then(function (r) { return r.json(); })
-            .then(function (items) {
-                datalist.innerHTML = '';
-                idInput.placeholder = i18n.t('mail.searchOrEnterId') + ' (' + (items.length > 0 ? items[0].name : '') + '...)';
-                items.forEach(function (item) {
-                    var opt = document.createElement('option');
-                    opt.value = item.id.toString();
-                    opt.textContent = item.id + ' - ' + (item.name || '');
-                    datalist.appendChild(opt);
-                });
-            })
-            .catch(function () {
-                idInput.placeholder = i18n.t('mail.loadFailed');
-            });
+    function loadItems(type, row) {
+        const input = row.querySelector('.item-id-input');
+        input.placeholder = i18n.t('mail.searchOrEnterId');
+        return getCatalog(type);
     }
+
+    function getCatalog(type) {
+        const lang = localStorage.getItem('adminui_lang') || 'en';
+        const key = type + ':' + lang;
+        if (!itemCatalogs[key]) {
+            itemCatalogs[key] = fetch('/adminapi/searchGameData?type=' + type + '&q=&lang=' + encodeURIComponent(lang))
+                .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+                .then(items => items.map(item => ({ ...item, type: Number(type) })))
+                .catch(() => { delete itemCatalogs[key]; return null; });
+        }
+        return itemCatalogs[key];
+    }
+
+    // With the type left at None, search every type; picking a match then sets the type
+    async function getAllCatalogs() {
+        const lists = await Promise.all([5, 3, 4, 12, 6, 8, 10, 43, 44, 46, 47, 48].map(getCatalog));
+        return lists.some(list => list) ? lists.flatMap(list => list || []) : null;
+    }
+
+    function typeLabel(type) {
+        const option = rewardTypeOptions.find(o => o.value === type);
+        return option ? option.label : type;
+    }
+
+    function itemLabel(item) {
+        const zh = (item.aliases || [])[0];
+        return item.name + (zh && !/[\u4e00-\u9fff]/.test(item.name) ? ' (' + zh + ')' : '');
+    }
+
+    function hidePicker() {
+        pickerInput = null;
+        document.getElementById('itemPicker').style.display = 'none';
+    }
+
+    function chooseItem(input, item) {
+        const row = input.closest('tr');
+        const select = row.querySelector('.reward-type-select');
+        if (select.value === '0') select.value = item.type;
+        input.value = item.id;
+        row.querySelector('.item-name-label').textContent = itemLabel(item);
+        hidePicker();
+    }
+
+    async function showPicker(input) {
+        const row = input.closest('tr');
+        const text = input.value.trim().toLowerCase();
+        row.querySelector('.item-name-label').textContent = '';
+        if (!text || /^(1|2|14)$/.test(row.querySelector('.reward-type-select').value)) return hidePicker(); // experience has no ID
+        pickerInput = input;
+        const type = row.querySelector('.reward-type-select').value;
+        const items = await (type === '0' ? getAllCatalogs() : getCatalog(type));
+        // ignore a slow answer if the text, type or focus changed meanwhile
+        if (pickerInput !== input || input.value.trim().toLowerCase() !== text ||
+            row.querySelector('.reward-type-select').value !== type) return;
+
+        const names = item => [item.name || '', ...(item.aliases || [])].map(n => n.toLowerCase());
+        const rank = item => String(item.id) === text || names(item).includes(text) ? 0
+            : String(item.id).startsWith(text) || names(item).some(n => n.startsWith(text)) ? 1 : 2;
+        const found = (items || []).filter(item => String(item.id).includes(text) || names(item).some(n => n.includes(text)))
+            .sort((a, b) => rank(a) - rank(b) || a.type - b.type || a.id - b.id);
+
+        const box = document.getElementById('itemPicker');
+        box.replaceChildren();
+        if (!found.length) box.textContent = items ? '没有找到 / No match' : i18n.t('mail.loadFailed');
+        found.slice(0, 200).forEach(item => {
+            const option = document.createElement('div');
+            option.className = 'item-picker-option';
+            option.textContent = (type === '0' ? '[' + typeLabel(item.type) + '] ' : '') + itemLabel(item) + ' · ' + item.id;
+            option.addEventListener('mousedown', e => { e.preventDefault(); chooseItem(input, item); });
+            box.appendChild(option);
+        });
+        box.firstMatch = found[0];
+        const rect = input.getBoundingClientRect();
+        const above = window.innerHeight - rect.bottom < 260 && rect.top > window.innerHeight - rect.bottom;
+        Object.assign(box.style, {
+            display: 'block', left: rect.left + 'px', width: Math.max(rect.width, 300) + 'px',
+            top: above ? 'auto' : rect.bottom + 4 + 'px', bottom: above ? window.innerHeight - rect.top + 4 + 'px' : 'auto'
+        });
+    }
+
+    document.addEventListener('input', e => { if (e.target.matches('.item-id-input')) showPicker(e.target); });
+    document.addEventListener('focusout', e => { if (e.target.matches('.item-id-input')) hidePicker(); });
+    document.addEventListener('keydown', e => {
+        if (!e.target.matches('.item-id-input') || e.isComposing) return;
+        if (e.key === 'Escape') hidePicker();
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const box = document.getElementById('itemPicker');
+            if (pickerInput === e.target && box.style.display === 'block' && box.firstMatch) chooseItem(e.target, box.firstMatch);
+        }
+    });
+    window.addEventListener('scroll', e => { if (e.target.id !== 'itemPicker') hidePicker(); }, true);
 
         // removeRow 中的提示
     function removeRow(btn) {
@@ -678,6 +766,11 @@
 
         // 获取附件
         const attachments = getAttachments();
+        const badItem = attachments.find(a => !/^\d+$/.test(a.Id));
+        if (badItem) {
+            showAdminuiAlert('请从列表中选择物品 / Pick an item from the list: ' + badItem.Id, 'error');
+            return;
+        }
         let attachmentParam = attachments.map(a => `${a.Type}-${a.Id}-${a.Count}`).join(',');
 
         // p1 = userId, p2 = pipe-delimited: senderId|title|content|validDays|attachments

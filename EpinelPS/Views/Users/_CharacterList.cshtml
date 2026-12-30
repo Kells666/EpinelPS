@@ -1,0 +1,149 @@
+@model EpinelPS.Models.Admin.ModUserModel
+
+@functions {
+    static IEnumerable<string> Values(IEnumerable<string> all) => all.Where(v => v.Length > 0).Distinct().Order();
+}
+
+<div class="card" style="margin-bottom: 80px;">
+    <div class="card-header">
+        <h3 class="mb-0">角色列表 / Characters</h3>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <input type="text" id="charSearch" class="form-control" style="max-width: 280px" autocomplete="off" placeholder="搜索名字或 ID / Name or ID" />
+            <select id="charCorp" class="form-select" style="max-width: 200px" aria-label="厂商">
+                <option value="">全部厂商 / Manufacturer</option>
+                @foreach (var v in Values(Model.Characters.Select(c => c.Manufacturer)))
+                {
+                    <option value="@v">@v</option>
+                }
+            </select>
+            <select id="charElement" class="form-select" style="max-width: 180px" aria-label="属性">
+                <option value="">全部属性 / Element</option>
+                @foreach (var v in Values(Model.Characters.Select(c => c.Element)))
+                {
+                    <option value="@v">@v</option>
+                }
+            </select>
+            <select id="charWeapon" class="form-select" style="max-width: 180px" aria-label="武器">
+                <option value="">全部武器 / Weapon</option>
+                @foreach (var v in Values(Model.Characters.Select(c => c.Weapon)))
+                {
+                    <option value="@v">@v</option>
+                }
+            </select>
+            <span class="ms-auto text-muted" id="charCount"></span>
+        </div>
+        <div class="table-responsive" style="max-height: 640px">
+            <table class="table table-hover align-middle mb-0" id="charTable">
+                <thead>
+                    <tr>
+                        <th>角色</th>
+                        <th></th>
+                        <th>厂商</th>
+                        <th>属性</th>
+                        <th>武器</th>
+                        <th>稀有度</th>
+                        <th>等级</th>
+                        <th>突破</th>
+                        <th>技能 1 / 2 / 爆裂</th>
+                        <th>超载装备</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Characters)
+                    {
+                        <tr data-text="@($"{c.Name} {c.NameEn} {c.Tid}".ToLowerInvariant())" data-corp="@c.Manufacturer" data-element="@c.Element" data-weapon="@c.Weapon">
+                            <td>@c.Name <small class="text-muted ms-1">@c.NameEn · @c.Tid</small></td>
+                            <td><button type="button" class="btn btn-accent btn-sm" data-edit="@c.Csn">编辑 / Edit</button></td>
+                            <td>@c.Manufacturer</td>
+                            <td>@c.Element</td>
+                            <td>@c.Weapon</td>
+                            <td>@c.Rarity</td>
+                            <td>@c.Level @if (c.IsSynchro) { <small class="text-muted">同步</small> }</td>
+                            <td>@c.LimitBreak@(c.Core > 0 ? $" · 核心 {c.Core}" : "")</td>
+                            <td>@c.Skill1 / @c.Skill2 / @c.BurstSkill</td>
+                            <td>@c.GearCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="charModal" tabindex="-1" aria-label="编辑角色">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content" id="charModalContent"></div>
+    </div>
+</div>
+
+<style>
+    #charTable th, #charTable td { white-space: nowrap; }
+    #charTable thead th { position: sticky; top: 0; z-index: 1; }
+    #charModal .modal-content { background-color: var(--adminui-gray-dark); color: var(--adminui-light); }
+</style>
+
+<script>
+    (function () {
+        const search = document.getElementById('charSearch');
+        const filters = { corp: document.getElementById('charCorp'), element: document.getElementById('charElement'), weapon: document.getElementById('charWeapon') };
+        const rows = [...document.querySelectorAll('#charTable tbody tr')];
+        const content = document.getElementById('charModalContent');
+
+        function applyFilters() {
+            const q = search.value.trim().toLowerCase();
+            let shown = 0;
+            for (const row of rows) {
+                const match = row.dataset.text.includes(q) && Object.entries(filters).every(([key, el]) => !el.value || row.dataset[key] === el.value);
+                row.hidden = !match;
+                if (match) shown++;
+            }
+            document.getElementById('charCount').textContent = shown + ' / ' + rows.length + ' 个角色';
+        }
+        search.addEventListener('input', applyFilters);
+        Object.values(filters).forEach(el => el.addEventListener('change', applyFilters));
+        // Keep the filters when the page reloads after a save
+        const saved = JSON.parse(sessionStorage.getItem('charFilters') || '{}');
+        search.value = saved.q || '';
+        for (const key in filters) filters[key].value = saved[key] || '';
+        window.addEventListener('pagehide', () => sessionStorage.setItem('charFilters',
+            JSON.stringify({ q: search.value, corp: filters.corp.value, element: filters.element.value, weapon: filters.weapon.value })));
+        applyFilters();
+
+        document.getElementById('charTable').addEventListener('click', async e => {
+            const button = e.target.closest('[data-edit]');
+            if (!button) return;
+            button.disabled = true;
+            try {
+                const res = await fetch('/admin/Users/CharacterDetail/@Model.ID?csn=' + button.dataset.edit);
+                if (!res.ok) throw new Error(res.status);
+                content.innerHTML = await res.text();
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('charModal')).show();
+            } catch (err) {
+                alert('加载失败 / Could not load this character: ' + err.message);
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        content.addEventListener('submit', async e => {
+            e.preventDefault();
+            const button = content.querySelector('[type=submit]');
+            const error = content.querySelector('[data-error]');
+            button.disabled = true;
+            error.textContent = '';
+            try {
+                const res = await fetch(e.target.action, { method: 'POST', body: new FormData(e.target) });
+                if (!res.ok) throw new Error(res.status);
+                const json = await res.json();
+                if (!json.ok) throw new Error(json.error);
+                alert('已保存，请重新登录游戏 / Saved. Log in to the game again.');
+                location.reload();
+            } catch (err) {
+                error.textContent = err.message;
+                button.disabled = false;
+            }
+        });
+    })();
+</script>

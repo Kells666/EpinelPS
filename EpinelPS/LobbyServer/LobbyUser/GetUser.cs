@@ -22,6 +22,7 @@ public class GetUser : LobbyMessage
         response.OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = battleTimeMs };
         response.OutpostBattleLevel = user.OutpostBattleLevel;
         response.IsSimple = req.IsSimple;
+        response.Gsn = user.Guild.guildId ?? 0;
 
         foreach (KeyValuePair<CurrencyType, long> item in user.Currency)
         {
@@ -45,8 +46,8 @@ public class GetUser : LobbyMessage
             });
         }
 
-        response.CommanderRoomJukeboxBgm = new NetJukeboxBgm() { JukeboxTableId = user.CommanderMusic.TableId, Type = NetJukeboxBgmType.JukeboxTableId, Location = NetJukeboxLocation.CommanderRoom };
-        response.LobbyJukeboxBgm = new NetJukeboxBgm() { JukeboxTableId = user.LobbyMusic.TableId, Type = NetJukeboxBgmType.JukeboxTableId, Location = NetJukeboxLocation.Lobby };
+        response.CommanderRoomJukeboxBgm = JukeboxUtils.BuildCurrentBgm(user, NetJukeboxLocation.CommanderRoom);
+        response.LobbyJukeboxBgm = JukeboxUtils.BuildCurrentBgm(user, NetJukeboxLocation.Lobby);
 
         await WriteDataAsync(response);
     }

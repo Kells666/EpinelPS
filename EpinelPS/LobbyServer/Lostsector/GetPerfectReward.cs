@@ -14,7 +14,7 @@ public class GetPerfectReward : LobbyMessage
 
         ResLostSectorPerfectReward response = new();
 
-        if (user.LostSectorData.TryGetValue(req.SectorId, out LostSectorData? lostSectorData))
+        if (user.LostSectorData.TryGetValue(req.SectorId, out LostSectorData? lostSectorData) && !lostSectorData.CompletedPerfectly)
         {
             lostSectorData.CompletedPerfectly = true;
 

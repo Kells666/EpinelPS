@@ -7,9 +7,11 @@ public class CheckClearInterceptToday : LobbyMessage
     {
         ReqCheckClearInterceptToday req = await ReadData<ReqCheckClearInterceptToday>();
 
+        bool cleared = GetUser().ResetableData.InterceptionBestDamage.TryGetValue($"{req.InterceptType}_{req.InterceptId}", out long damage);
         ResCheckClearInterceptToday response = new()
         {
-            Clear = true
+            Clear = cleared,
+            Damage = damage
         };
 
         await WriteDataAsync(response);

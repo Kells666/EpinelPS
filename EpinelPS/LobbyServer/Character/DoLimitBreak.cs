@@ -59,6 +59,11 @@ public class DoLimitBreak : LobbyMessage
                 user.RemoveItemBySerialNumber(req.Isn, req.Count);
                 response.Items.Add(NetUtils.ToNet(bodyItem));
 
+                user.AddTrigger(Trigger.CharacterGradeUpCount, req.Count);
+                // GradeCoreId: SSR 1-4 is limit break 0-3 and 5-11 is core 1-7, SR 101-103 is limit break 0-2.
+                int limitBreak = Math.Min(newCharacter.GradeCoreId % 100 - 1, 3);
+                if (limitBreak >= 2) user.AddTrigger(Trigger.CharacterGradeMax, limitBreak);
+
                 JsonDb.Save();
             }
         }

@@ -60,10 +60,10 @@ public class CoreUpgrade : LobbyMessage
                 user.RemoveItemBySerialNumber(req.Isn, req.Count);
                 response.Items.Add(NetUtils.ToNet(bodyItem));
 
-                if (newCharacter.GradeCoreId == 103 || newCharacter.GradeCoreId == 11 || newCharacter.GradeCoreId == 201)
-                {
-                    user.AddTrigger(Trigger.CharacterGradeMax, 1);
-                }
+                // GradeCoreId: SSR 5-11 is core 1-7.
+                if (newCharacter.GradeCoreId is >= 5 and <= 11) user.AddTrigger(Trigger.CharacterCore, newCharacter.GradeCoreId - 4);
+
+                user.AddTrigger(Trigger.CharacterGradeUpCount, req.Count);
 
                 JsonDb.Save();
             }

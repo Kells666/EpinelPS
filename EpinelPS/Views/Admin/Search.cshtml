@@ -16,8 +16,9 @@
                 <div class="col-md-4">
                     <label class="form-label" data-i18n="search.type">Type</label>
                     <select id="searchType" class="form-select">
+                        <option value="3">货币 / Currency</option>
                         <option value="4" data-i18n="search.typeCharacter">Character</option>
-                        <option value="5" data-i18n="search.typeItem">Item</option>
+                        <option value="5" selected data-i18n="search.typeItem">Item</option>
                         <option value="6" data-i18n="search.typeFrame">Frame</option>
                         <option value="8" data-i18n="search.typeBgm">BGM</option>
                         <option value="10" data-i18n="search.typeLiveWallpaper">Live Wallpaper</option>
@@ -25,6 +26,7 @@
                         <option value="43" data-i18n="search.typeFavoriteItem">Favorite Item</option>
                         <option value="44" data-i18n="search.typeProfileCard">Profile Card</option>
                         <option value="46" data-i18n="search.typeTitle">Title</option>
+                        <option value="47">大厅背景 / Lobby Background</option>
                         <option value="48" data-i18n="search.typeAlbum">Album</option>
                     </select>
                 </div>
@@ -77,6 +79,10 @@
 </style>
 
 <script>
+    function escapeHtml(text) {
+        return text.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+    }
+
     function doSearch() {
         var type = document.getElementById('searchType').value;
         var q = document.getElementById('searchQuery').value.trim();
@@ -127,7 +133,7 @@
             tr.className = 'result-row';
             tr.innerHTML =
                 '<td style="padding: 0.4rem 0.75rem;"><code style="background: #3d3d3f; color: #e0e0e0; padding: 2px 8px; border-radius: 3px; font-size: 0.9rem;">' + item.id + '</code></td>' +
-                '<td style="padding: 0.4rem 0.75rem; color: #ccc;">' + (item.name || '') + '</td>' +
+                '<td style="padding: 0.4rem 0.75rem; color: #ccc;">' + escapeHtml((item.name || '') + (item.aliases && item.aliases.length && !/[\u4e00-\u9fff]/.test(item.name) ? ' (' + item.aliases[0] + ')' : '')) + '</td>' +
                 '<td style="padding: 0.4rem 0.75rem;"><button class="btn btn-sm btn-outline-primary" onclick="copyId(' + item.id + ')">' + i18n.t('search.copyId') + '</button></td>';
             tbody.appendChild(tr);
         });

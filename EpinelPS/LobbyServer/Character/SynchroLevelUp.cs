@@ -46,6 +46,7 @@ public class SynchroLevelUp : LobbyMessage
         }
         response.SynchroLv = user.SynchroDeviceLevel;
 
+        user.AddTrigger(Trigger.CharacterLevelMax, user.GetMaxCharacterLevel());
         user.AddTrigger(Trigger.CharacterLevelUpCount, 1);
 
         JsonDb.Save();

@@ -6,12 +6,12 @@ namespace EpinelPS.Utils;
 // Calculate rewards for various messages
 public class RewardUtils
 {
-    public static NetRewardData RegisterRewardsForUser(User user, int rewardId)
+    public static NetRewardData RegisterRewardsForUser(User user, int rewardId, bool rollPercentages = false)
     {
         RewardRecord rewardData = GameData.Instance.GetRewardTableEntry(rewardId) ?? throw new Exception($"unknown reward Id {rewardId}");
-        return RegisterRewardsForUser(user, rewardData);
+        return RegisterRewardsForUser(user, rewardData, rollPercentages);
     }
-    public static NetRewardData RegisterRewardsForUser(User user, RewardRecord rewardData)
+    public static NetRewardData RegisterRewardsForUser(User user, RewardRecord rewardData, bool rollPercentages = false)
     {
         NetRewardData ret = new()
         {
@@ -71,7 +71,8 @@ public class RewardUtils
         {
             if (item.RewardType != RewardType.None)
             {
-                if (item.RewardPercent != 1000000)
+                if (rollPercentages && Rng.Next(0, 1000000) >= item.RewardPercent) continue;
+                if (!rollPercentages && item.RewardPercent != 1000000)
                 {
                     Logging.WriteLine("WARNING: ignoring percent: " + item.RewardPercent / 10000.0 + ", item will be added anyways", LogType.Warning);
                 }
@@ -656,6 +657,14 @@ public class RewardUtils
                 }
             }
 
+        }
+        else if (rewardType == RewardType.LobbyDecoBackground)
+        {
+            if (GameData.Instance.LobbyDecoBackgroundTable.ContainsKey(rewardId) && !user.LobbyDecoBackgroundList.Contains(rewardId))
+            {
+                user.LobbyDecoBackgroundList.Add(rewardId);
+                ret.LobbyDecoBackgroundList.Add(rewardId);
+            }
         }
         else
         {

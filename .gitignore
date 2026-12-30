@@ -459,3 +459,5 @@ $RECYCLE.BIN/
 !ServerSelector/sodium.dll
 
 EpinelPS/Protos/allmsgs.proto
+# Built from game client files, not for publishing
+EpinelPS/Data/AdminItemNames.json

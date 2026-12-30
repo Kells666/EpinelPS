@@ -58,10 +58,19 @@ public class User
     public Dictionary<int, RecycleRoomResearchProgress> ResearchProgress { get; set; } = [];
 
     public ResetableData ResetableData { get; set; } = new();
+    public UserBirthday? Birthday { get; set; }
+    public RookieArenaData RookieArena { get; set; } = new();
     public WeeklyResetableData WeeklyResetableData { get; set; } = new();
     public List<DbItemData> Items { get; set; } = [];
     public List<CharacterModel> Characters { get; set; } = [];
     public List<EquipmentAwakeningData> EquipmentAwakenings { get; set; } = [];
+    public List<string> BookmarkedScenarios { get; set; } = [];
+    public List<string> SideStoryBookmarks { get; set; } = [];
+    public List<string> SubQuestBookmarks { get; set; } = [];
+    public Dictionary<int, MonthlyCardData> MonthlyCards { get; set; } = []; // key: MonthlyAmountTable id
+    public int FriendGiftDay { get; set; }
+    public List<long> FriendGiftsSent { get; set; } = [];
+    public List<long> FriendGiftsClaimed { get; set; } = [];
     public long[] RepresentationTeamDataNew { get; set; } = [];
     public Dictionary<int, ClearedTutorialData> ClearedTutorialDataNew { get; set; } = [];
 
@@ -75,6 +84,8 @@ public class User
     public NetWallpaperJukebox[] WallpaperJukeboxList { get; set; } = [];
     public List<int> LobbyDecoBackgroundList { get; set; } = [];
     public List<int> LiveWallpaperList { get; set; } = [];
+    public Dictionary<int, EventBoxGachaData> EventBoxGachaInfo { get; set; } = []; // key: event id
+    public List<InAppShopBuyRecord> InAppShopBuyRecords { get; set; } = [];
 
     //角色时装
     public List<int> CostumeList { get; set; } = [];
@@ -150,6 +161,11 @@ public class User
     // Archive unlock state. These are persisted in db.json with the rest of the user.
     public List<int> UnlockedArchiveRecordIds { get; set; } = [];
     public List<int> UnlockedArchiveEventQuestIds { get; set; } = [];
+    public int ActivatedArchiveEventQuestId { get; set; } = 0;
+    public List<int> ClearedArchiveEventQuestIds { get; set; } = [];
+    public List<int> ClearedArchiveEventQuestStageIds { get; set; } = [];
+    public List<int> ReceivedArchiveEventQuestRewardIds { get; set; } = [];
+    public List<int> ClaimedArchiveEventClearRewardIds { get; set; } = [];
 
     public Dictionary<int, NormalShopState> NormalShopStates { get; set; } = []; // key: shop category    
     public List<NetPlaySodaEachGameInfo> ArcadePlaySodaInfoList { get; set; } = [];
@@ -166,6 +182,9 @@ public class User
     public bool DailyDiscountUsed { get; set; } = false;
 
     // solo raid data
+    // 14-day comeback event, turned on in the admin panel. Null means off.
+    public DateTimeOffset? ComebackEventStartUtc { get; set; }
+    public bool ShouldSerializeComebackEventStartUtc() => ComebackEventStartUtc.HasValue;
     public Dictionary<int, SoloRaidInfo> SoloRaidData = []; // key: raidId
     public Dictionary<int, SoloRaidMuseumStageData> SoloRaidMuseumData { get; set; } = []; // key: stageId
 
@@ -681,6 +700,9 @@ public class User
             JsonDb.Save();
         }
     }
+    public int GetMaxCharacterLevel() =>
+        Math.Max(GetSynchroLevel(), Characters.Select(c => c.Level).DefaultIfEmpty(1).Max());
+
     public int GetDateDay()
     {
         // +4 每天4点重新计算 yyyyMMdd

@@ -20,6 +20,7 @@ public class GetUserProfile : LobbyMessage
                 LastActionAt = DateTimeOffset.UtcNow.Ticks,
             };
             response.Data.CharacterCount.Add(new NetCharacterCount() { Count = user.Characters.Count });
+            if (Guild.Unions.Summary(user) is { } union) response.Data.Guild = union;
             response.Data.CostumeCount = user.CostumeList.Count;
             response.Data.InfraCoreLv = user.InfraCoreLvl;
             response.Data.LastCampaignNormalStageId = user.LastNormalStageCleared;
@@ -55,6 +56,13 @@ public class GetUserProfile : LobbyMessage
             //if(user.Memorial.Count > 0)
             //    response.Data.MemorialCount.Add(new NetMemorialCount { Count = user.Memorial.Count });
             response.Data.JukeboxCount = user.JukeboxBgm?.Count ?? 0;
+        }
+
+        else if (Arena.RookieArena.IsRival(req.TargetUsn))
+        {
+            response.Data = new NetProfileData { User = Arena.RookieArena.RivalProfile(req.TargetUsn), LastActionAt = DateTimeOffset.UtcNow.Ticks };
+            foreach (var slot in Arena.RookieArena.RivalTeam(req.TargetUsn).Slots)
+                response.Data.ProfileTeam.Add(new NetProfileTeamSlot() { Slot = slot.Slot, Default = new() { Csn = slot.Csn, Tid = slot.Tid, Lv = slot.Lv, Skill1Lv = 1, Skill2Lv = 1, UltiSkillLv = 1 } });
         }
 
         await WriteDataAsync(response);

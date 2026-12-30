@@ -1,0 +1,102 @@
+@{
+    ViewData["Title"] = "单人突袭";
+}
+
+<div class="adminui-dashboard" style="padding-bottom: 80px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="display-4 mb-0">单人突袭 Boss / Solo Raid</h1>
+        <button type="button" class="btn btn-primary" id="save"><i class="fas fa-save me-2"></i>保存 / Save</button>
+    </div>
+    <p id="status" role="status">加载中 / Loading</p>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="mode" id="modeLatest" value="Latest" />
+                <label class="form-check-label" for="modeLatest">最新 Boss / Newest boss <small class="text-muted">（默认）</small></label>
+            </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="mode" id="modeFixed" value="Fixed" />
+                <label class="form-check-label" for="modeFixed">指定 Boss，在下面选择 / The boss picked below</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="modeAutoCycle" value="AutoCycle" />
+                <label class="form-check-label" for="modeAutoCycle">每周自动轮换 / A different boss each week</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <input type="text" id="search" class="form-control mb-3" style="max-width: 320px" autocomplete="off" placeholder="搜索 Boss 名字或 ID / Boss name or ID" />
+            <div class="table-responsive" style="max-height: 560px">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th></th><th>ID</th><th>Boss</th><th></th></tr></thead>
+                    <tbody id="bosses"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const status = document.getElementById('status');
+        const body = document.getElementById('bosses');
+        const search = document.getElementById('search');
+        let bosses = [], picked = 0;
+
+        function setMode(mode) { document.getElementById('mode' + mode).checked = true; }
+
+        function render() {
+            const q = search.value.trim().toLowerCase();
+            body.replaceChildren(...bosses.filter(b => (b.zh + ' ' + b.en + ' ' + b.id).toLowerCase().includes(q)).map(b => {
+                const row = body.ownerDocument.createElement('tr');
+                row.style.cursor = 'pointer';
+                const radio = document.createElement('input');
+                radio.type = 'radio'; radio.name = 'boss'; radio.className = 'form-check-input';
+                radio.checked = b.id === picked;
+                radio.setAttribute('aria-label', b.zh);
+                row.insertCell().append(radio);
+                row.insertCell().textContent = b.id;
+                row.insertCell().textContent = b.zh + (b.en && b.en !== b.zh ? ' / ' + b.en : '');
+                row.insertCell().textContent = b.active ? '当前 / Active' : '';
+                row.addEventListener('click', () => { picked = b.id; radio.checked = true; setMode('Fixed'); });
+                return row;
+            }));
+        }
+
+        async function load() {
+            const res = await fetch('/adminapi/soloRaid');
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            bosses = data.bosses;
+            picked = data.activeId;
+            setMode(data.mode);
+            const active = bosses.find(b => b.active);
+            status.textContent = '当前 Boss / Active: ' + (active ? active.zh + ' (' + active.id + ')' : data.activeId);
+            render();
+        }
+
+        search.addEventListener('input', render);
+        document.getElementById('save').addEventListener('click', async e => {
+            const button = e.currentTarget;
+            button.disabled = true;
+            try {
+                const res = await fetch('/adminapi/soloRaid', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: document.querySelector('[name=mode]:checked').value, fixedId: picked })
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || res.status);
+                await load();
+                status.textContent += '。已保存，请重新登录游戏 / Saved. Log in to the game again.';
+            } catch (err) {
+                status.textContent = '保存失败 / Not saved: ' + err.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+        load().catch(err => { status.textContent = '加载失败 / Could not load: ' + err.message; });
+    })();
+</script>

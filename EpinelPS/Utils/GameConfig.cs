@@ -22,6 +22,9 @@ public class GameConfigRoot
     /// this is only for displaying the target version in admin console or cli
     /// </summary>
     public string TargetVersion { get; set; } = "";
+    /// <summary>Which Solo Raid boss is open: "Latest" (newest), "Fixed" (SoloRaidFixedId) or "AutoCycle" (a new one each week)</summary>
+    public string SoloRaidMode { get; set; } = "Latest";
+    public int SoloRaidFixedId { get; set; }
 }
 
 public class StaticData

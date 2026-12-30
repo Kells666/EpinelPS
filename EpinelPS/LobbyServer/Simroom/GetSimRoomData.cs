@@ -45,8 +45,9 @@ public class GetSimRoomData : LobbyMessage
             IsSimpleModeSkipEnabled = user.ResetableData.SimRoomData.IsSimpleModeSkipEnabled,
             LastPlayedChapter = new NetSimRoomChapterInfo()
             {
-                Chapter = currentChapter,
-                Difficulty = CurrentDifficulty,
+                // The client looks this up in the chapter table, which starts at 1.
+                Chapter = Math.Max(1, currentChapter),
+                Difficulty = Math.Max(1, CurrentDifficulty),
             }
         };
 

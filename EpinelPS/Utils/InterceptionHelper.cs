@@ -45,6 +45,26 @@ public static class InterceptionHelper
 
         return response;
     }
+
+    /// <summary>Unlike normal interception, the module and gear boxes here are rolled at the game's own odds.</summary>
+    public static InterceptionClearResult ClearAnomalous(User user, int id, long damage)
+    {
+        if (!GameData.Instance.InterceptAnomalous.TryGetValue(id, out var record))
+            throw new BadHttpRequestException($"Unknown anomalous interception {id}", 404);
+
+        InterceptionClearResult response = new();
+        int reward = GameData.Instance.GetConditionReward(record.ConditionRewardGroup, damage);
+        if (reward != 0) response.NormalReward = RewardUtils.RegisterRewardsForUser(user, reward);
+
+        List<NetRewardData> bonus = [];
+        foreach (var group in record.PercentConditionRewardGroups)
+        {
+            int percentReward = GameData.Instance.GetConditionReward(group.PercentConditionRewardGroup, damage);
+            if (percentReward != 0) bonus.Add(RewardUtils.RegisterRewardsForUser(user, percentReward, rollPercentages: true));
+        }
+        if (bonus.Count > 0) response.BonusReward = NetUtils.MergeRewards(bonus, user);
+        return response;
+    }
 }
 
 public class InterceptionClearResult

@@ -34,6 +34,8 @@ public class BuyProduct : LobbyMessage
         var purchase = purchased[0];
         response.Product.BuyCount = purchase.BuyCount;
         GrantProduct(user, ref response, purchase.Product, purchase.Quantity);
+        if (req.ShopCategory == (int)ShopCategoryType.ShopNormal)
+            user.AddTrigger(Trigger.MainShopBuy, purchase.Quantity);
 
         JsonDb.Save();
         await WriteDataAsync(response);

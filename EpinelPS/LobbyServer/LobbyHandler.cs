@@ -1,4 +1,4 @@
-﻿using ASodium;
+using ASodium;
 using EpinelPS.Database;
 using EpinelPS.Utils;
 using Google.Protobuf;
@@ -17,18 +17,11 @@ public static class LobbyHandler
         {
             if (type.GetCustomAttributes(typeof(GameRequestAttribute), true).Length > 0)
             {
-                GameRequestAttribute? attrib = (GameRequestAttribute?)Attribute.GetCustomAttribute(type, typeof(GameRequestAttribute));
-                if (attrib == null)
-                {
-                    Logging.WriteLine("WARNING: Failed to get attribute for " + type.FullName, LogType.Warning);
-                    continue;
-                }
-
-
                 object? instance = Activator.CreateInstance(type);
                 if (instance is LobbyMessage handler)
                 {
-                    Handlers.Add(attrib.Url, handler);
+                    foreach (GameRequestAttribute attrib in type.GetCustomAttributes(typeof(GameRequestAttribute), true).Cast<GameRequestAttribute>())
+                        Handlers.Add(attrib.Url, handler);
                 }
                 else
                 {
@@ -163,6 +156,8 @@ public static class LobbyHandler
         }
 
         ret.CounselCount = user.ResetableData.DailyCounselCount[1];
+        ret.GuildLeaveAt = user.Guild.LeaveAt ?? 0;
+        ret.ArenaCount = user.ResetableData.RookieArenaCount; // the client refreshes this after every fight
         ret.OutpostFastBattleCount = user.ResetableData.WipeoutCount;        
         return ret;
     }
@@ -177,10 +172,12 @@ public static class LobbyHandler
             Icon = user.ProfileIconId,
             IconPrism = user.ProfileIconIsPrism,
             UserTitleId = user.TitleId,
+            UserTitleDisplayData = new(), // 154.8.6 client dereferences this in the profile view
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
             LastActionAt = DateTimeOffset.UtcNow.Ticks,
-            Server = 1001
+            Server = 1001,
+            GuildName = user.Guild.Union?.Name ?? ""
         };
 
         return ret;
@@ -198,6 +195,7 @@ public static class LobbyHandler
             Icon = user.ProfileIconId,
             IconPrism = user.ProfileIconIsPrism,
             UserTitleId = user.TitleId,
+            UserTitleDisplayData = new(), // 154.8.6 client dereferences this in the profile view
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
             LastActionAt = DateTimeOffset.UtcNow.Ticks,

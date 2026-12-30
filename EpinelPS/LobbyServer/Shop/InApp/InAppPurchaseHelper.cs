@@ -98,7 +98,7 @@ internal static class InAppPurchaseHelper
         return GrantPackageGroup(user, costume.PackageGroupId, ref reward, allowEmpty: true);
     }
 
-    private static bool GrantPackageGroup(User user, int packageGroupId, ref NetRewardData reward, bool allowEmpty = false)
+    internal static bool GrantPackageGroup(User user, int packageGroupId, ref NetRewardData reward, bool allowEmpty = false)
     {
         var products = GameData.Instance.PackageGroupTable.Values
             .Where(x => x.PackageGroupId == packageGroupId)

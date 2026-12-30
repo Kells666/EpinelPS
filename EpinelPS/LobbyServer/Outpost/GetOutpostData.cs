@@ -1,5 +1,6 @@
 using EpinelPS.Data;
 using EpinelPS.Database;
+using EpinelPS.LobbyServer.Archive;
 using EpinelPS.Utils;
 namespace EpinelPS.LobbyServer.Outpost;
 
@@ -29,7 +30,7 @@ public class GetOutpostData : LobbyMessage
         ResGetOutpostData response = new()
         {
             OutpostBattleLevel = user.OutpostBattleLevel,
-            Jukeboxv2 = new NetUserJukeboxDataV2() { CommandBgm = new() { Type = NetJukeboxBgmType.JukeboxTableId, JukeboxTableId = user.CommanderMusic.TableId } }
+            Jukeboxv2 = new NetUserJukeboxDataV2() { CommandBgm = JukeboxUtils.BuildCurrentBgm(user, NetJukeboxLocation.CommanderRoom) }
         };
 
         // TODO: do not hard code this!
@@ -79,10 +80,29 @@ public class GetOutpostData : LobbyMessage
             JsonDb.Save();
         }
 
+        AddArchiveQuestBuilding(user, response.Data);
+
         response.TimeRewardBuffs.AddRange(NetUtils.GetOutpostTimeReward(user));
         response.ConditionTriggerTidList.AddRange(user.ClearedOutpostScenarioIds);
 
         // TODO
         await WriteDataAsync(response);
+    }
+
+    /// <summary>
+    /// An archive event quest can need a building the player has not built. It is only shown while
+    /// that quest is active and is never written to the save.
+    /// </summary>
+    public static void AddArchiveQuestBuilding(User user, ICollection<NetUserOutpostData> buildings)
+    {
+        if (user.ActivatedArchiveEventQuestId == 0) return;
+        int managerId = ArchiveEventQuestHelper.ResolveManagerId(user.ActivatedArchiveEventQuestId);
+        var quest = ArchiveEventQuestHelper.GetCurrentActiveQuest(user, managerId);
+        if (quest == null || quest.ConditionType != Category.OutpostSelect || quest.ConditionValue <= 0) return;
+        if (buildings.Any(b => b.BuildingId == quest.ConditionValue)) return;
+
+        int slot = Enumerable.Range(11, 27).FirstOrDefault(s => buildings.All(b => b.SlotId != s));
+        if (slot == 0) return;
+        buildings.Add(new NetUserOutpostData { SlotId = slot, BuildingId = quest.ConditionValue, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 });
     }
 }

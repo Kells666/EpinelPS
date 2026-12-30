@@ -80,6 +80,7 @@ public class EquipmentAwakeningData
 public class EventData
 {
     public List<string> CompletedScenarios { get; set; } = [];
+    public List<string> BookmarkedScenarios { get; set; } = [];
     public List<int> ClearedStages { get; set; } = []; // List of cleared stage IDs
     public int Diff { get; set; } = 0; // Default value for Diff
     public int LastStage { get; set; } = 0; // Default value for LastStage
@@ -269,11 +270,18 @@ public class SimRoomCharacterHp
     public int Hp { get; set; }
 }
 
+public class UserBirthday
+{
+    public int Month { get; set; }
+    public int Day { get; set; }
+}
 public class ResetableData
 {
     public int WipeoutCount { get; set; } = 0;
     public bool ClearedSimulationRoom { get; set; } = false;
     public int InterceptionTickets { get; set; } = 3;
+    /// <summary>Best damage today for each interception boss, used by quick battle.</summary>
+    public Dictionary<string, long> InterceptionBestDamage { get; set; } = [];
     public List<int> CompletedDailyMissions { get; set; } = [];
     public int DailyMissionPoints { get; set; }
     public SimRoomData SimRoomData { get; set; } = new();
@@ -281,12 +289,37 @@ public class ResetableData
     public Dictionary<CorporationTowerType, int> TowerCount { get; set; } = System.Enum.GetValues<CorporationTowerType>().ToDictionary(t => t, _ => 0);
     public Dictionary<int, int> DailyCounselCount { get; set; } = [];
     public int DispatchCount { get; set; } = 0;
+    public int RookieArenaCount { get; set; } = 0;
 
+}
+public class RookieArenaData
+{
+    public int Season { get; set; }
+    public int Rating { get; set; } = 1000;
+    public long PendingRival { get; set; }
+    public List<RookieArenaRecord> Records { get; set; } = [];
+}
+public class RookieArenaRecord
+{
+    public long Rival { get; set; }
+    public bool IsWin { get; set; }
+    public int BeforeRating { get; set; }
+    public int AfterRating { get; set; }
+    public int Season { get; set; }
+    public long At { get; set; }
+    public string MatchId { get; set; } = "";
+}
+public class MonthlyCardData
+{
+    public int DaysLeft { get; set; }
+    public int LastClaimedDay { get; set; }
 }
 public class WeeklyResetableData
 {
     public List<int> CompletedWeeklyMissions { get; set; } = [];
     public int WeeklyMissionPoints { get; set; }
+    /// <summary>Best damage this week for each anomalous interception boss, used by quick battle.</summary>
+    public Dictionary<int, long> InterceptAnomalousClearData { get; set; } = [];
 }
 public class OutpostBuffs
 {
@@ -575,6 +608,7 @@ public class MiniGameScenarios
 {
     public int ArcadeId { get; set; }
     public List<string> CompletedScenarios { get; set; } = [];
+    public List<string> BookmarkedScenarios { get; set; } = [];
 
 }
 
@@ -586,10 +620,67 @@ public class DispatchData
 
 
 
+/// <summary>A union that has only its founder. It is saved with the founder's account.</summary>
+public class UnionData
+{
+    public string Name { get; set; } = "";
+    public string Desc { get; set; } = "";
+    public string Notice { get; set; } = "";
+    public string Locale { get; set; } = "";
+    public int Emblem { get; set; } = 1;
+    public int JoinType { get; set; }
+    public int JoinLevel { get; set; } = 10;
+    public int Grade { get; set; } = 1;
+    public int Exp { get; set; }
+    public int ActivityPoint { get; set; }
+    public long CreatedAt { get; set; }
+    public Dictionary<int, int> ActivityByDay { get; set; } = [];
+    public Dictionary<int, long> ShootingRangeScores { get; set; } = [];
+    public UnionRaidProgress? Raid { get; set; }
+}
+
+/// <summary>One union raid season. Level and Step name the boss that is fought now.</summary>
+public class UnionRaidProgress
+{
+    public int RaidId { get; set; }
+    public long StartAt { get; set; }
+    public int Level { get; set; } = 1;
+    public int Step { get; set; } = 1;
+    public long LeftHp { get; set; }
+    public long TotalDamage { get; set; }
+    public int ClearDay { get; set; }           // 0 until the last boss of the highest level is defeated
+    public int PlayDay { get; set; }
+    public int PlayCount { get; set; }
+    public List<long> UsedCharacters { get; set; } = [];
+    public List<UnionRaidLog> Logs { get; set; } = [];
+    public List<UnionRaidLog> PracticeLogs { get; set; } = [];
+    public List<UnionRaidPopup> Popups { get; set; } = [];
+}
+
+public class UnionRaidLog
+{
+    public int Day { get; set; }
+    public int Level { get; set; }
+    public int Step { get; set; }
+    public long Damage { get; set; }
+    public long LeftHp { get; set; }
+    public bool Kill { get; set; }
+    public long At { get; set; }
+    public List<TeamCharacterData> Team { get; set; } = [];
+}
+
+public class UnionRaidPopup
+{
+    public int Level { get; set; }
+    public int Step { get; set; }
+    public int Difficulty { get; set; }
+}
+
 public class GuildData
 {
     public int? guildId { get; set; }
     public long? LeaveAt { get; set; }
+    public UnionData? Union { get; set; }
 
 }
 
@@ -1193,6 +1284,21 @@ public class SoloRaidMuseumModeData
     public List<int> OpenTeams { get; set; } = [];
     public List<SoloRaidMuseumLogData> CurrentLogs { get; set; } = [];
     public List<SoloRaidMuseumLogData> Logs { get; set; } = [];
+}
+
+public class EventBoxGachaData
+{
+    public int GachaCount { get; set; }
+    public List<int> RewardOrders { get; set; } = []; // orders already drawn from the box
+}
+
+public class InAppShopBuyRecord
+{
+    public int ProductType { get; set; }
+    public int ShopTid { get; set; }
+    public int ListTid { get; set; }
+    public int BuyCount { get; set; }
+    public DateTime LastBuyAt { get; set; } // UTC
 }
 
 public class SoloRaidMuseumLogData

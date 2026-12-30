@@ -6,7 +6,7 @@ public class GetFriends : LobbyMessage
     protected override async Task HandleAsync()
     {
         ReqGetFriendData req = await ReadData<ReqGetFriendData>();
-        ResGetFriendData response = new();
+        ResGetFriendData response = PretendFriends.Get(GetUser());
 
 
         await WriteDataAsync(response);

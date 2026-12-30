@@ -20,6 +20,9 @@ public class ClearInterceptData : LobbyMessage
         InterceptionClearResult sRes = InterceptionHelper.Clear(user, req.Intercept, req.InterceptId, req.Damage);
 
         user.ResetableData.InterceptionTickets--;
+        var best = user.ResetableData.InterceptionBestDamage;
+        string bossKey = $"{req.Intercept}_{req.InterceptId}";
+        best[bossKey] = Math.Max(best.GetValueOrDefault(bossKey), req.Damage);
         ResClearIntercept response = new()
         {
             Intercept = req.Intercept,

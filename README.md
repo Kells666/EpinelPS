@@ -1,5 +1,8 @@
 # EpinelPS
 
+> [!NOTE]
+> This is an unofficial, modified fork. See [FORK.md](FORK.md) for the changes and credits. The links below go to the original project.
+
 ---
 
 <div align="center">

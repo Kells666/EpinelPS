@@ -55,6 +55,7 @@
 
 	<ItemGroup>
 	  <Content Remove="Views\Shared\error.cshtml" />
+	  <EmbeddedResource Include="Data\AdminItemNames.json" Condition="Exists('Data\AdminItemNames.json')" />
 	</ItemGroup>
 
 	<ItemGroup>

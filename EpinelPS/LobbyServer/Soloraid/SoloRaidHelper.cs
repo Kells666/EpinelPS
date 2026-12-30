@@ -493,6 +493,19 @@ public class SoloRaidHelper
     /// <returns></returns>
     public static NetSoloRaidPeriodData GetSoloRaidPeriod()
     {
+        if (GameConfig.Root.SoloRaidMode == "AutoCycle")
+        {
+            DateTime start = RotationStart.AddDays(RotationWeek * 7), end = start.AddDays(7);
+            return new NetSoloRaidPeriodData
+            {
+                VisibleDate = start.Ticks,
+                StartDate = start.Ticks,
+                EndDate = end.Ticks,
+                DisableDate = end.Ticks,
+                SettleDate = end.Ticks,
+            };
+        }
+
         DateTime utcNow = DateTime.UtcNow.Date;
         return new NetSoloRaidPeriodData
         {
@@ -519,8 +532,31 @@ public class SoloRaidHelper
         return monster.StatenhanceId;
     }
 
+    // Weekly rotation counts from a Monday 20:00 UTC, the weekly reset
+    private static readonly DateTime RotationStart = new(2024, 1, 1, 20, 0, 0, DateTimeKind.Utc);
+    private static int RotationWeek => (int)Math.Floor((DateTime.UtcNow - RotationStart).TotalDays / 7);
+
+    /// <summary>Raids whose bosses exist in the static data, oldest first.</summary>
+    public static List<int> GetValidRaidIds()
+    {
+        var presets = GameData.Instance.SoloRaidPresetTable.Values.Select(p => p.PresetGroupId).ToHashSet();
+        return [.. GameData.Instance.SoloRaidManagerTable.Values.Where(m => presets.Contains(m.MonsterPreset)).Select(m => m.Id).Order()];
+    }
+
+    public static string? GetBossNameKey(int raidId) =>
+        GameData.Instance.SoloRaidManagerTable.TryGetValue(raidId, out var manager)
+            ? GameData.Instance.SoloRaidPresetTable.Values.FirstOrDefault(p => p.PresetGroupId == manager.MonsterPreset && !string.IsNullOrEmpty(p.WaveName))?.WaveName
+            : null;
+
     public static int GetRaidId()
     {
-        return GameData.Instance.SoloRaidManagerTable.Keys.Max();
+        var raids = GetValidRaidIds();
+        if (raids.Count == 0) return GameData.Instance.SoloRaidManagerTable.Keys.Max();
+        return GameConfig.Root.SoloRaidMode switch
+        {
+            "Fixed" when raids.Contains(GameConfig.Root.SoloRaidFixedId) => GameConfig.Root.SoloRaidFixedId,
+            "AutoCycle" => raids[RotationWeek % raids.Count],
+            _ => raids[^1],
+        };
     }
 }

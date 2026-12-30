@@ -69,6 +69,8 @@ public class QuickCounsel : LobbyMessage
             };
         }
 
+        user.AddTrigger(Trigger.CharacterCounsel, 1);
+
         JsonDb.Save();
 
         await WriteDataAsync(response);

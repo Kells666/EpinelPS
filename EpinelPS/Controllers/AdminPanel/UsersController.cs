@@ -148,7 +148,6 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
         return RedirectToAction(nameof(Index));
     }
 
-    public List<CharacterGearModel> OverloadedGear = [];
     [Route("Modify/{id}")]
     public IActionResult Modify(ulong id)
     {
@@ -165,59 +164,6 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
         var gameUser = _db.Users.Find(id);
         if (gameUser == null) return NotFound();
 
-        if (user.EquipmentAwakenings.Count != 0)
-        {
-            var gearDictionary = user.EquipmentAwakenings.ToDictionary(a => a.Isn, a => a);
-
-            OverloadedGear =
-            [
-                .. user.Characters
-                    .Where(u => user.Items.Any(i => i.Csn == u.Csn && gearDictionary.ContainsKey(i.Isn)))
-                    .Select(u =>
-                    {
-                        var charData = GameData.Instance.CharacterTable.Values.FirstOrDefault(c => c.Id == u.Tid);
-
-                        return new CharacterGearModel
-                        {
-                            CharacterName = AdminApiController.LookupRealName(charData.NameLocalkey) ?? "#7",
-                            CharacterCsn = u.Csn,
-                            CharacterTid = u.Tid,
-                            CharacterLevel = u.Level,
-                            Manufacturer = charData?.CorporationSubType == CorporationSubType.OVERSPEC
-                                ? charData.CorporationSubType.ToString()
-                                : charData?.Corporation.ToString() ?? "Unknown",
-                            Skill1 = u.Skill1Lvl,
-                            Skill2 = u.Skill2Lvl,
-                            BurstSkill = u.UltimateLevel,
-                            Gears =
-                            [
-                                .. user.Items
-                                    .Where(i => i.Csn == u.Csn && gearDictionary.ContainsKey(i.Isn))
-                                    .Select(i => new GearModel
-                                    {
-                                        GearIsn = i.Isn,
-                                        GearType = i.ItemType.ToString().StartsWith("31")
-                                            ? "Head"
-                                            : i.ItemType.ToString().StartsWith("32")
-                                                ? "Body"
-                                                : i.ItemType.ToString().StartsWith("33")
-                                                    ? "Arm"
-                                                    : i.ItemType.ToString().StartsWith("34")
-                                                        ? "Leg"
-                                                        : "Unknown",
-                                        GearLevel = i.Level,
-                                        Option1Id = gearDictionary[i.Isn].Option.Option1Id,
-                                        Option1Lock = gearDictionary[i.Isn].Option.Option1Lock,
-                                        Option2Id = gearDictionary[i.Isn].Option.Option2Id,
-                                        Option2Lock = gearDictionary[i.Isn].Option.Option2Lock,
-                                        Option3Id = gearDictionary[i.Isn].Option.Option3Id,
-                                        Option3Lock = gearDictionary[i.Isn].Option.Option3Lock
-                                    })
-                            ]
-                        };
-                    })
-            ];
-        }
         return View(
             new ModUserModel()
             {
@@ -227,70 +173,142 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
                 sickpulls = user.sickpulls,
                 Username = sdkUser.Email ?? "Unknown username",
                 ID = user.ID,
-                OverloadedGear = OverloadedGear.Count > 0 ? OverloadedGear : [],
-                OverloadOptions = _overloadOptions
+                Characters = [.. user.Characters.Select(c => BuildCharacterRow(user, c)).OrderBy(c => c.Manufacturer).ThenBy(c => c.Name)]
             }
         );
     }
 
-    [Route("ModifyGear/{id}"), ActionName("ModifyGear")]
-    [HttpPost]
-    public IActionResult ModifyGear(
-    ulong id,
-    [FromForm] string submitType,
-    [FromForm] Dictionary<long, GearUpdateModel> gearUpdates)
+    // The unreleased Dorothy only has data for five skill levels, a higher one points at nothing
+    private static int MaxSkillLevel(int tid) => tid == 2500601 ? 5 : 10;
+
+    private static ModUserCharacterModel BuildCharacterRow(User user, CharacterModel character)
+    {
+        GameData.Instance.CharacterTable.TryGetValue(character.Tid, out var record);
+        var (name, nameEn) = AdminApiController.AdminNames(record?.NameLocalkey);
+        string element = "";
+        if (record?.ElementId is { Length: > 0 } elements && GameData.Instance.ElementTable.TryGetValue(elements[0], out var elementRecord))
+            element = AdminApiController.AdminNames(elementRecord.ElementNameLocalekey).Zh;
+        string weapon = record != null && GameData.Instance.CharacterShotTable.TryGetValue(record.ShotId, out var shot) && shot.WeaponType != WeaponType.None
+            ? shot.WeaponType.ToString() : "";
+        // GradeCoreId: SSR 1-4 are limit breaks 0-3 and 5-11 are cores 1-7, SR 101-103 are limit breaks 0-2
+        int grade = character.Grade;
+        var overloaded = user.EquipmentAwakenings.Where(a => !a.IsNewData).Select(a => a.Isn).ToHashSet();
+
+        return new ModUserCharacterModel
+        {
+            Csn = character.Csn,
+            Tid = character.Tid,
+            Name = name.Length == 0 ? character.Tid.ToString() : name,
+            NameEn = nameEn,
+            Manufacturer = record == null ? "" : AdminApiController.AdminNames("Locale_System:COMPANY_" + record.Corporation).Zh,
+            Element = element,
+            Weapon = weapon,
+            Rarity = record?.OriginalRare.ToString() ?? "",
+            Level = user.GetCharacterLevel(character.Csn, character.Level),
+            IsSynchro = user.GetSynchro(character.Csn),
+            Skill1 = character.Skill1Lvl,
+            Skill2 = character.Skill2Lvl,
+            BurstSkill = character.UltimateLevel,
+            MaxSkill = MaxSkillLevel(character.Tid),
+            LimitBreak = grade > 100 ? Math.Clamp(grade - 101, 0, 2) : Math.Clamp(grade - 1, 0, 3),
+            Core = grade is > 4 and < 100 ? grade - 4 : 0,
+            GearCount = user.Items.Count(i => i.Csn == character.Csn && overloaded.Contains(i.Isn))
+        };
+    }
+
+    private static readonly Dictionary<string, string> _overloadNames = new()
+    {
+        ["EleDmg"] = "优越代码伤害", ["Hit"] = "命中率", ["Ammo"] = "最大装弹数", ["Atk"] = "攻击力", ["ChgDmg"] = "蓄力伤害",
+        ["ChgSpd"] = "蓄力速度", ["Crit"] = "暴击率", ["CritDmg"] = "暴击伤害", ["Def"] = "防御力"
+    };
+
+    private IEnumerable<OverloadOptionModel> OverloadChoices => _overloadOptions.SelectMany(g => g.Value.OrderBy(v => v.Key)
+        .Select(v => new OverloadOptionModel(v.Key, g.Key, $"{_overloadNames[g.Key]} {v.Value:0.##}%")));
+
+    [Route("CharacterDetail/{id}")]
+    public IActionResult CharacterDetail(ulong id, int csn)
     {
         if (!AdminController.CheckAuth(HttpContext)) return Redirect("/admin/");
         var user = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
-        if (user == null) return NotFound();
-        var sdkUser = _db.SdkUsers.Find(id);
-        if (sdkUser == null) return NotFound();
+        var character = user?.Characters.FirstOrDefault(c => c.Csn == csn);
+        if (user == null || character == null) return NotFound();
 
-        var gameUser = _db.Users.Find(id);
-        if (gameUser == null) return NotFound();
-
-        if (gearUpdates.Count == 0)return RedirectToAction("Modify", new { id = id });
-
-        if (submitType == "saveAll")
+        List<GearModel> gears = [];
+        foreach (var item in user.Items.Where(i => i.Csn == csn))
         {
-            foreach (var gearUpdate in gearUpdates.Values)
+            // A reroll that has not been accepted yet is a second row with IsNewData, leave that one alone
+            var awakening = user.EquipmentAwakenings.FirstOrDefault(a => a.Isn == item.Isn && !a.IsNewData);
+            if (awakening == null || !GameData.Instance.ItemEquipTable.TryGetValue(item.ItemType, out var equip)) continue;
+            gears.Add(new GearModel
             {
-                UpdateGear(user, gearUpdate.GearId, gearUpdate.Level,
-                    gearUpdate.Option1, gearUpdate.Option2, gearUpdate.Option3);
-            }
+                GearIsn = item.Isn,
+                GearType = AdminApiController.AdminNames(equip.NameLocalkey).Zh,
+                GearLevel = item.Level,
+                Option1Id = awakening.Option.Option1Id,
+                Option2Id = awakening.Option.Option2Id,
+                Option3Id = awakening.Option.Option3Id
+            });
         }
-        else if (submitType.StartsWith("saveCharacter_"))
+        return PartialView("_CharacterDetail", new ModUserCharacterDetailModel
         {
-            foreach (var gearUpdate in gearUpdates.Values.Where(g => g.CharacterId == ulong.Parse(submitType.Replace("saveCharacter_", ""))))
-            {
-                UpdateGear(user, gearUpdate.GearId, gearUpdate.Level, gearUpdate.Option1, gearUpdate.Option2, gearUpdate.Option3);
-            }
-        }
-        else if (submitType.StartsWith("updateGear_"))
-        {
-            var gearId = long.Parse(submitType.Replace("updateGear_", ""));
-            if (gearUpdates.TryGetValue(gearId, out var gearUpdate))
-            {
-                UpdateGear(user, gearUpdate.GearId, gearUpdate.Level,
-                    gearUpdate.Option1, gearUpdate.Option2, gearUpdate.Option3);
-            }
-        }
-
-        return RedirectToAction("Modify", new { id = id });
+            UserId = id,
+            Character = BuildCharacterRow(user, character),
+            Gears = gears,
+            Options = [.. OverloadChoices]
+        });
     }
 
-    private static void UpdateGear(User user, long gearId, int level, int option1, int option2, int option3)
+    [Route("CharacterDetail/{id}")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult SaveCharacter(ulong id, [FromForm] int csn, [FromForm] int skill1, [FromForm] int skill2,
+        [FromForm] int burstSkill, [FromForm] List<GearUpdateModel>? gears)
     {
-        var gearAwakening = user.EquipmentAwakenings.FirstOrDefault(x => x.Isn == gearId);
-        var item = user.Items.FirstOrDefault(x => x.Isn == gearId);
+        if (!AdminController.CheckAuth(HttpContext)) return Unauthorized();
+        var user = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
+        var character = user?.Characters.FirstOrDefault(c => c.Csn == csn);
+        if (user == null || character == null) return NotFound();
 
-        if (gearAwakening == null || item == null) return;
-        item.Level = level;
-        gearAwakening.Option.Option1Id = option1;
-        gearAwakening.Option.Option2Id = option2;
-        gearAwakening.Option.Option3Id = option3;
+        int maxSkill = MaxSkillLevel(character.Tid);
+        if (new[] { skill1, skill2, burstSkill }.Any(l => l < 1 || l > maxSkill))
+            return Json(new { ok = false, error = $"技能等级必须是 1 到 {maxSkill} / Skill levels go from 1 to {maxSkill}" });
 
-        System.Console.WriteLine($"Updated gear {gearId}: Level={level}, Options={option1},{option2},{option3}");
+        var category = OverloadChoices.ToDictionary(o => o.Id, o => o.Category);
+        List<(DbItemData Item, NetEquipmentAwakeningOption Option, GearUpdateModel Update)> changes = [];
+        foreach (var gear in gears ?? [])
+        {
+            var item = user.Items.FirstOrDefault(i => i.Isn == gear.GearId && i.Csn == csn);
+            var option = user.EquipmentAwakenings.FirstOrDefault(a => a.Isn == gear.GearId && !a.IsNewData)?.Option;
+            if (item == null || option == null)
+                return Json(new { ok = false, error = "装备已变动，请刷新页面 / The gear changed, reload the page" });
+            if (gear.Level is < 0 or > 5)
+                return Json(new { ok = false, error = "装备等级必须是 0 到 5 / Gear levels go from 0 to 5" });
+
+            int[] now = [option.Option1Id, option.Option2Id, option.Option3Id];
+            int[] ids = [gear.Option1, gear.Option2, gear.Option3];
+            if (ids.Where((o, i) => o != 0 && o != now[i] && !category.ContainsKey(o)).Any())
+                return Json(new { ok = false, error = "未知词条 / Unknown option" });
+            var kinds = ids.Where(category.ContainsKey).Select(o => category[o]).ToList();
+            if (kinds.Distinct().Count() != kinds.Count)
+                return Json(new { ok = false, error = "同一件装备不能有两条相同词条 / One gear cannot have the same option twice" });
+            changes.Add((item, option, gear));
+        }
+
+        character.Skill1Lvl = skill1;
+        character.Skill2Lvl = skill2;
+        character.UltimateLevel = burstSkill;
+        foreach (var (item, option, update) in changes)
+        {
+            item.Level = update.Level;
+            option.Option1Id = update.Option1;
+            option.Option2Id = update.Option2;
+            option.Option3Id = update.Option3;
+            if (update.Option1 == 0) option.Option1Lock = false;
+            if (update.Option2 == 0) option.Option2Lock = false;
+            if (update.Option3 == 0) option.Option3Lock = false;
+        }
+        JsonDb.Save();
+        return Json(new { ok = true });
     }
 
     [Route("Modify/{id}"), ActionName("Modify")]
@@ -325,15 +343,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
         user.IsBanned = toSet.IsBanned;
         JsonDb.Save();
 
-        return View(new ModUserModel()
-        {
-            IsAdmin = sdkUser.IsAdmin,
-            IsBanned = user.IsBanned,
-            Nickname = gameUser.Nickname,
-            sickpulls = user.sickpulls,
-            Username = sdkUser.Email,
-            ID = user.ID
-        });
+        return RedirectToAction(nameof(Modify), new { id });
     }
 
     [Route("Currency/{id}")]

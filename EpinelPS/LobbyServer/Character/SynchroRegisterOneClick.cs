@@ -11,8 +11,16 @@ public class SynchroRegisterOneClick : LobbyMessage
         User user = GetUser();
         ResSynchroRegisterOneClick response = new();
 
-        foreach (NetOneClickSlot oneClickSlot in req.Slots)
+        // The game also proposes the slots it does not draw; those characters go to free visible slots instead
+        foreach (NetOneClickSlot oneClickSlot in req.Slots.OrderBy(x => x.Slot <= EpinelPS.Utils.SynchroSlotHelper.HiddenSlots))
         {
+            if (!user.SynchroDeviceUpgraded && oneClickSlot.Slot <= EpinelPS.Utils.SynchroSlotHelper.HiddenSlots)
+            {
+                SynchroSlot? free = EpinelPS.Utils.SynchroSlotHelper.FirstFreeVisible(user);
+                if (free != null && !user.GetSynchro(oneClickSlot.Csn)) free.CharacterSerialNumber = oneClickSlot.Csn;
+                continue;
+            }
+
             foreach (SynchroSlot slot in user.SynchroSlots)
             {
                 if (slot.Slot == oneClickSlot.Slot)

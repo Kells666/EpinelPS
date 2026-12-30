@@ -131,6 +131,13 @@ public class AdminController(ILogger<AdminController> logger) : Controller
         return View();
     }
 
+    [Route("SoloRaid")]
+    public IActionResult SoloRaid()
+    {
+        if (!CheckAuth(HttpContext)) return Redirect("/admin/");
+        return View();
+    }
+
     [Route("SoloRaidMuseum")]
     public IActionResult SoloRaidMuseum()
     {

@@ -22,6 +22,8 @@ public class GetSynchrodevice : LobbyMessage
     ];
         }
 
+        if (EpinelPS.Utils.SynchroSlotHelper.MoveHiddenRow(user)) EpinelPS.Database.JsonDb.Save();
+
         List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
 
         ResGetSynchroData response = new()

@@ -13,7 +13,7 @@ public class GetContentsData : LobbyMessage
 
         // this request returns a list of "special" stages that mark when something is unlocked, ex: the shop or interception
 
-        ResGetContentsOpenData response = new();
+        ResGetContentsOpenData response = new() { GuildLevel = user.Guild.Union?.Grade ?? 0 };
 
         List<int> stages = [];
 

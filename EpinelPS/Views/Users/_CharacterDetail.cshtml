@@ -1,0 +1,60 @@
+@model EpinelPS.Models.Admin.ModUserCharacterDetailModel
+@{
+    var c = Model.Character;
+}
+<form asp-action="SaveCharacter" asp-controller="Users" asp-route-id="@Model.UserId" method="post" class="d-flex flex-column overflow-hidden">
+    <input type="hidden" name="csn" value="@c.Csn" />
+    <div class="modal-header">
+        <h5 class="modal-title">@c.Name <small class="text-muted">@c.NameEn · @c.Tid · @c.Rarity · 等级 @c.Level</small></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="关闭"></button>
+    </div>
+    <div class="modal-body">
+        <h6>技能等级 / Skill levels (1-@c.MaxSkill)</h6>
+        <div class="row g-3 mb-4">
+            @foreach (var (field, label, value) in new[] { ("skill1", "技能 1", c.Skill1), ("skill2", "技能 2", c.Skill2), ("burstSkill", "爆裂技能", c.BurstSkill) })
+            {
+                <div class="col-4">
+                    <label class="form-label" for="@field">@label</label>
+                    <input type="number" class="form-control" id="@field" name="@field" value="@value" min="1" max="@c.MaxSkill" required />
+                </div>
+            }
+        </div>
+        <h6>超载装备 / Overload gear</h6>
+        @if (Model.Gears.Count == 0)
+        {
+            <p class="text-muted mb-0">这个角色没有穿戴超载装备。先在游戏里把 T10 装备超载并穿上，再来这里修改词条。 / No overload gear on this character. Overload and equip T10 gear in the game first.</p>
+        }
+        <div class="row g-3">
+            @for (int i = 0; i < Model.Gears.Count; i++)
+            {
+                var gear = Model.Gears[i];
+                <div class="col-md-6 col-xl-3">
+                    <input type="hidden" name="gears[@i].GearId" value="@gear.GearIsn" />
+                    <div class="fw-bold mb-2">@gear.GearType</div>
+                    <label class="form-label" for="gear@(i)level">强化等级 (0-5)</label>
+                    <input type="number" class="form-control mb-2" id="gear@(i)level" name="gears[@i].Level" value="@gear.GearLevel" min="0" max="5" required />
+                    @foreach (var (n, current) in new[] { (1, gear.Option1Id), (2, gear.Option2Id), (3, gear.Option3Id) })
+                    {
+                        <label class="form-label" for="gear@(i)option@(n)">词条 @n</label>
+                        <select class="form-select mb-2" id="gear@(i)option@(n)" name="gears[@i].Option@(n)">
+                            <option value="0">无 / None</option>
+                            @if (current != 0 && Model.Options.All(o => o.Id != current))
+                            {
+                                <option value="@current" selected>@current</option>
+                            }
+                            @foreach (var o in Model.Options)
+                            {
+                                <option value="@o.Id" selected="@(o.Id == current)">@o.Text</option>
+                            }
+                        </select>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="modal-footer">
+        <span class="text-danger me-auto" data-error role="alert"></span>
+        <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">取消 / Cancel</button>
+        <button type="submit" class="btn btn-primary">保存 / Save</button>
+    </div>
+</form>

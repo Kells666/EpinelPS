@@ -95,6 +95,44 @@
                                 <i class="fas fa-unlock-alt me-2"></i> <span data-i18n="users.modify.unlockAllSubquestMessages">Cheat：解锁所有支线对话</span>
                             </button>
                         </div>
+                        @{
+                            var mapUser = JsonDb.Instance.Users.FirstOrDefault(u => u.ID == Model.ID);
+                            var itemMaps = mapUser == null ? new List<MapItemInfo>() : MapItemHelper.GetMaps(mapUser);
+                        }
+                        <div class="mt-3">
+                            <label class="form-label" for="itemMap">地图收集品 / Map pickups</label>
+                            <div class="d-grid gap-2">
+                                <select id="itemMap" class="form-control">
+                                    @foreach (var m in itemMaps)
+                                    {
+                                        <option value="@m.MapId" data-remaining="@m.Remaining">@m.Name · 已收集 @m.Collected / @m.Total</option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-accent text-nowrap" id="collectMapBtn" onclick="collectMapItems('@Model.ID')">
+                                    <i class="fas fa-search me-2"></i> <span>全部收集 / Collect all</span>
+                                </button>
+                            </div>
+                            <small class="text-muted">只显示进入过的地图。请先在游戏里离开该地图再点击。 / Only maps you have entered. Leave the map in the game first.</small>
+                        </div>
+                        @{
+                            var lostSectors = mapUser == null ? new List<LostSectorInfo>() : LostSectorHelper.GetSectors(mapUser);
+                            int nextSector = lostSectors.FirstOrDefault(s => s.Locked == "" && !s.Done)?.Id ?? 0;
+                        }
+                        <div class="mt-3">
+                            <label class="form-label" for="lostSector">迷失地区 / Lost Sector</label>
+                            <div class="d-grid gap-2">
+                                <select id="lostSector" class="form-control">
+                                    @foreach (var s in lostSectors)
+                                    {
+                                        <option value="@s.Id" data-done="@(s.Done ? "1" : "0")" disabled="@(s.Locked != "")" selected="@(s.Id == nextSector)">@s.Name · @(s.Locked != "" ? "未解锁：" + s.Locked : s.Done ? "已完成" : $"战斗 {s.FightsDone} / {s.Fights} · 宝箱 {s.ChestsDone} / {s.Chests}")</option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-accent text-nowrap" id="clearSectorBtn" onclick="clearLostSector('@Model.ID')">
+                                    <i class="fas fa-cube me-2"></i> <span>一键通关并领取奖励 / Clear and collect</span>
+                                </button>
+                            </div>
+                            <small class="text-muted">通关所有战斗，并直接领取全部宝箱（包括魔方）。请先在游戏里回到大厅再点击，之后重新登录。 / Clears every fight and collects every chest, cubes included. Return to the lobby in the game first, then log in again.</small>
+                        </div>
                     </div>
 
                     <div class="cheats-section mb-4">
@@ -129,6 +167,22 @@
 
                     <div class="cheats-section mb-4">
                         <h4 class="section-title" data-i18n="users.modify.inventory">Inventory</h4>
+                        <div class="mb-3">
+                            <label class="form-label" for="monthlyCard">30天补给品 / 30-day card</label>
+                            <div class="d-grid gap-2">
+                                <select id="monthlyCard" class="form-control">
+                                    @foreach (var (cardId, cardName) in new[] { (2, "30天补给品"), (1, "30天成长补给品") })
+                                    {
+                                        int cardDays = mapUser != null && mapUser.MonthlyCards.TryGetValue(cardId, out var cardData) ? cardData.DaysLeft : 0;
+                                        <option value="@cardId">@cardName · @(cardDays > 0 ? $"剩余 {cardDays} 天" : "未开启")</option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-accent text-nowrap" id="monthlyCardBtn" onclick="activateMonthlyCard('@Model.ID')">
+                                    <i class="fas fa-calendar-check me-2"></i> <span>开启 30 天每日奖励 / Turn on daily rewards</span>
+                                </button>
+                            </div>
+                            <small class="text-muted">开启后重新登录，每天登录领取一次奖励。 / Log in again after turning it on. Pays once per game day.</small>
+                        </div>
                         <div class="button-group">
                             <button class="btn btn-accent" onclick="runSimpleCmdWithPr('add-all-materials', '@Model.ID', 'Enter material amount:')">
                                 <i class="fas fa-tools me-2"></i> <span data-i18n="users.modify.addAllEquip">添加所有装备</span>
@@ -142,6 +196,19 @@
                                 </button>
                             </a>
                         </div>
+                    </div>
+
+                    <div class="cheats-section mb-4">
+                        <h4 class="section-title">回归活动 / Comeback event</h4>
+                        @{
+                            DateTimeOffset? comebackEnd = mapUser?.ComebackEventStartUtc?.AddDays(14);
+                            bool comebackOn = comebackEnd > DateTimeOffset.UtcNow;
+                        }
+                        <p class="mb-2">@(comebackOn ? $"已开启，{comebackEnd!.Value.ToLocalTime():yyyy-MM-dd HH:mm} 结束 / On until then" : comebackEnd != null ? "已结束 / Ended" : "未开启 / Off")</p>
+                        <button type="button" class="btn btn-accent" id="comebackBtn" onclick="setComebackEvent('@Model.ID', '@(comebackOn ? "off" : "on")')">
+                            <i class="fas fa-undo me-2"></i> <span>@(comebackOn ? "关闭回归活动 / Turn off" : "开启 14 天回归活动 / Turn on for 14 days")</span>
+                        </button>
+                        <small class="text-muted d-block mt-1">只对这个玩家生效，每天可领取一次签到奖励，之后重新登录游戏。每个奖励只能领取一次，重新开启也不会重置。 / Only for this player. Log in to the game again. Each reward pays once, even if you turn it on again.</small>
                     </div>
 
                     <div class="cheats-section">
@@ -164,139 +231,7 @@
     </div>
 
     <div class="container-fluid mt-3">
-        @if (!Model.OverloadedGear.Any())
-        {
-            <div class="alert alert-info">No overloaded gear found.</div>
-        }
-        else
-        {
-            <!-- Main form wrapping everything -->
-            <form asp-action="ModifyGear" asp-route-id="@Model.ID" method="post" id="mainForm">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h1 class="mb-0">Modify Overload Gear</h1>
-                    <div class="d-flex align-items-center gap-3">
-                        <!-- Toggle for name display -->
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" id="nameDisplayToggle" />
-                            <label class="form-check-label" for="nameDisplayToggle">
-                                Show <span id="nameDisplayLabel">Name</span>
-                            </label>
-                        </div>
-                        <button type="submit" name="submitType" value="saveAll" class="btn btn-info">Save All</button>
-                    </div>
-                </div>
-
-                @foreach (var corp in Model.OverloadedGear
-                                              .GroupBy(c => c.Manufacturer)
-                                              .OrderBy(x => x.Key))
-                {
-                    <div class="col-lg-12 mb-4">
-                        <div class="card">
-                            <div class="card-header p-2" id="heading-@corp.Key">
-                                <button class="btn btn-link w-100 d-flex justify-content-between align-items-center text-decoration-none border-0 shadow-none"
-                                        type="button" data-bs-toggle="collapse" data-bs-target="#@corp.Key" aria-expanded="true"
-                                        aria-controls="@corp.Key">
-                                    <h3 class="mb-0">@(corp.Key == "OVERSPEC" ? "PILGRIM/OVERSPEC" : corp.Key)</h3>
-                                    <i class="bi bi-chevron-down"></i>
-                                </button>
-                            </div>
-                            <div id="@corp.Key" class="collapse show" aria-labelledby="heading-@corp.Key">
-                                <div class="card-body">
-                                    @foreach (var character in corp.OrderBy(c => c.CharacterName))
-                                    {
-                                        <div class="col-lg-12 mb-4">
-                                            <div class="card">
-                                                <div class="card-header bg-black">
-                                                    <div class="d-flex align-items-center">
-                                                        <div class="d-inline-flex mb-0 me-3 flex-grow-1">
-                                                            <h2 class="mb-0 me-3 character-name"
-                                                                data-name="@character.CharacterName"
-                                                                data-character-tid="@character.CharacterTid"
-                                                                data-toggle="tooltip"
-                                                                title="@character.CharacterTid"
-                                                                style="max-width:20ch;white-space: nowrap !important;
-                                                                text-overflow: ellipsis !important;
-                                                                overflow: hidden !important;">
-                                                                @character.CharacterName
-                                                            </h2>
-                                                            <button type="submit" name="submitType"
-                                                                    value="saveCharacter_@character.CharacterCsn"
-                                                                    class="btn btn-info btn-sm" style="font-size:12pt;">
-                                                                Save
-                                                            </button>
-                                                        </div>
-                                                        <div class="d-flex align-items-stretch gap-1">
-                                                            <h3 class="mb-0">LV@(character.CharacterLevel)</h3>
-                                                            <div class="vr w opacity-75" style="width:2.5px;"></div>
-                                                            <h3 class="mb-0">Skill 1: LV@(character.Skill1)</h3>
-                                                            <div class="vr w opacity-75" style="width:2.5px;"></div>
-                                                            <h3 class="mb-0">Skill 2: LV@(character.Skill2)</h3>
-                                                            <div class="vr w opacity-75" style="width:2.5px;"></div>
-                                                            <h3 class="mb-0">Burst Skill: LV@(character.BurstSkill)</h3>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <div class="row g-3">
-                                                        @foreach (var gear in character.Gears)
-                                                        {
-                                                            <div class="col-6 col-md">
-                                                                <div class="card h-100 bg-dark">
-                                                                    <div class="card-body d-flex flex-column">
-                                                                        <!-- Hidden fields for identification -->
-                                                                        <input type="hidden" name="GearUpdates[@gear.GearIsn].CharacterId" value="@character.CharacterCsn" />
-                                                                        <input type="hidden" name="GearUpdates[@gear.GearIsn].GearId" value="@gear.GearIsn" />
-
-                                                                        <h2 class="card-title mb-3">@gear.GearType</h2>
-
-                                                                        <div class="mb-2">
-                                                                            <label class="form-label mb-1 fw-bold fs-6">Level:</label>
-                                                                            <input type="number"
-                                                                                   class="form-control form-control-sm fw-bold fs-6"
-                                                                                   name="GearUpdates[@gear.GearIsn].Level" value="@gear.GearLevel" min="0" max="5" />
-                                                                        </div>
-
-                                                                        <div class="mb-2">
-                                                                            <label class="form-label mb-1 fw-bold fs-6">Option 1:</label>
-                                                                            <select class="form-select form-select-sm fw-bold fs-6 p-2"
-                                                                                    name="GearUpdates[@gear.GearIsn].Option1" asp-items="Model.GetOverloadSelectList(gear.Option1Id)">
-                                                                                <option value="0">No Option</option>
-                                                                            </select>
-                                                                        </div>
-
-                                                                        <div class="mb-2">
-                                                                            <label class="form-label mb-1">Option 2:</label>
-                                                                            <select class="form-select form-select-sm fw-bold fs-6 p-2"
-                                                                                    name="GearUpdates[@gear.GearIsn].Option2" asp-items="Model.GetOverloadSelectList(gear.Option2Id)">
-                                                                                <option value="0">No Option</option>
-                                                                            </select>
-                                                                        </div>
-
-                                                                        <div class="mb-3">
-                                                                            <label class="form-label mb-1">Option 3:</label>
-                                                                            <select class="form-select form-select-sm fw-bold fs-6 p-2"
-                                                                                    name="GearUpdates[@gear.GearIsn].Option3" asp-items="Model.GetOverloadSelectList(gear.Option3Id)">
-                                                                                <option value="0">No Option</option>
-                                                                            </select>
-                                                                        </div>
-
-                                                                        <button type="submit" name="submitType" value="updateGear_@gear.GearIsn" class="btn btn-primary w-100 mt-auto p-2">Update Gear</button>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        }
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </form>
-        }
+        <partial name="_CharacterList" />
     </div>
 </div>
 
@@ -420,33 +355,6 @@
             window.scrollTo(0, parseInt(savedScroll));
         }
 
-        // --- Name display toggle ---
-        const nameToggle = document.getElementById('nameDisplayToggle');
-        const nameLabel = document.getElementById('nameDisplayLabel');
-        const characterNames = document.querySelectorAll('.character-name');
-
-        // Load saved preference (default: name)
-        const showCharacterTid = localStorage.getItem('showCharacterTid') === 'true';
-        nameToggle.checked = showCharacterTid;
-        updateNameDisplay(showCharacterTid);
-
-        nameToggle.addEventListener('change', function() {
-            const showTid = this.checked;
-            localStorage.setItem('showCharacterTid', showTid);
-            updateNameDisplay(showTid);
-        });
-
-        function updateNameDisplay(showTid) {
-            nameLabel.textContent = showTid ? 'TID' : 'Name';
-            characterNames.forEach(el => {
-                const name = el.getAttribute('data-name');
-                const characterTid = el.getAttribute('data-character-tid');
-                el.textContent = showTid ? characterTid : name;
-                // Update tooltip title to the opposite value
-                el.setAttribute('title', showTid ? name : characterTid);
-            });
-        }
-
         // --- Collapse state handling ---
         const collapsedCards = JSON.parse(localStorage.getItem('collapsedCards') || '{}');
         document.querySelectorAll('.collapse').forEach(collapse => {
@@ -485,4 +393,50 @@
             });
         });
     });
+
+    function clearLostSector(userId) {
+        const option = document.getElementById('lostSector').selectedOptions[0];
+        if (!option || option.disabled) { alert('没有可通关的迷失地区 / No sector can be cleared'); return; }
+        if (option.dataset.done === '1') { alert('这个迷失地区已经完成 / This sector is already done'); return; }
+        const btn = document.getElementById('clearSectorBtn');
+        btn.disabled = true;
+        runCmd('clear-lost-sector', function (json) {
+            btn.disabled = false;
+            alert(json.ok ? '已通关并领取全部奖励，请重新登录游戏 / Cleared, all rewards collected. Log in to the game again.' : 'Error: ' + json.error);
+            if (json.ok) location.reload();
+        }, userId, option.value);
+    }
+
+    function setComebackEvent(userId, state) {
+        const btn = document.getElementById('comebackBtn');
+        btn.disabled = true;
+        runCmd('set-comeback-event', function (json) {
+            btn.disabled = false;
+            alert(json.ok ? '已保存，请重新登录游戏 / Saved. Log in to the game again.' : 'Error: ' + json.error);
+            if (json.ok) location.reload();
+        }, userId, state);
+    }
+
+    function activateMonthlyCard(userId) {
+        const btn = document.getElementById('monthlyCardBtn');
+        btn.disabled = true;
+        runCmd('activate-monthly-card', function (json) {
+            btn.disabled = false;
+            alert(json.ok ? '已开启，请重新登录游戏 / Turned on. Log in to the game again.' : 'Error: ' + json.error);
+            if (json.ok) location.reload();
+        }, userId, document.getElementById('monthlyCard').value);
+    }
+
+    function collectMapItems(userId) {
+        const option = document.getElementById('itemMap').selectedOptions[0];
+        if (!option) return;
+        if (option.dataset.remaining === '0') { alert('这张地图已经全部收集 / Nothing left on this map'); return; }
+        const btn = document.getElementById('collectMapBtn');
+        btn.disabled = true;
+        runCmd('collect-map-items', function (json) {
+            btn.disabled = false;
+            alert(json.ok ? `已收集 ${option.dataset.remaining} 个 / Collected ${option.dataset.remaining}` : 'Error: ' + json.error);
+            if (json.ok) location.reload();
+        }, userId, option.value);
+    }
 </script>

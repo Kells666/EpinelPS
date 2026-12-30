@@ -15,6 +15,13 @@ public class ObtainItem : LobbyMessage
         ResObtainLostSectorItem response = new();
 
         LostSectorData lostSectorUser = user.LostSectorData[req.SectorId];
+        if (lostSectorUser.CompletedPerfectly && lostSectorUser.Objects.ContainsKey(req.Object.PositionId))
+        {
+            // Everything was already collected, for example with the admin panel button
+            response.BoxCount = lostSectorUser.ObtainedRewards;
+            await WriteDataAsync(response);
+            return;
+        }
         lostSectorUser.ObtainedRewards++;
 
         if (lostSectorUser.Objects.ContainsKey(req.Object.PositionId))
@@ -35,6 +42,7 @@ public class ObtainItem : LobbyMessage
 
         if (positionReward.IsFinalReward)
         {
+            if (!lostSectorUser.ReceivedFinalReward) user.AddTrigger(Trigger.LostSectorClear, 1, req.SectorId);
             lostSectorUser.ReceivedFinalReward = true;
         }
 

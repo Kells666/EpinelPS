@@ -150,7 +150,8 @@ public class ClearStage : LobbyMessage
         if (!user.FieldInfoNew.ContainsKey(stageMapId))
             user.FieldInfoNew.Add(stageMapId, new FieldInfoNew());
 
-        user.FieldInfoNew[stageMapId].CompletedStages.Add(StageId);
+        if (!user.FieldInfoNew[stageMapId].CompletedStages.Contains(StageId))
+            user.FieldInfoNew[stageMapId].CompletedStages.Add(StageId);
 
         // Subquests like Tetra Connect require clearing every stage of a stage
         // group, the client waits for this trigger to play the ending scenario.
@@ -396,4 +397,3 @@ public class ClearStage : LobbyMessage
         }
     }
 }
-

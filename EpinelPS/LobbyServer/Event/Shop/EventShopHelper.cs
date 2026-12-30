@@ -153,12 +153,19 @@ public static class EventShopHelper
             CurrencyType currencyType = (CurrencyType)key;
             user.SubtractCurrency(currencyType, totalCurrencyPrice[key]);
             response.Currencies.Add(new NetUserCurrencyData() { Type = key, Value = user.GetCurrencyVal(currencyType) });
+            if (currencyType == CurrencyType.FreeCash)
+            {
+                response.Currencies.Add(new NetUserCurrencyData() { Type = (int)CurrencyType.ChargeCash, Value = user.GetCurrencyVal(CurrencyType.ChargeCash) });
+            }
         }
         foreach (int tid in totalItemPrice.Keys)
         {
             var item = user.Items.FirstOrDefault(i => i.ItemType == tid);
-            user.RemoveItemBySerialNumber(item.Isn, totalItemPrice[tid]);
-            response.Items.Add(new NetUserItemData() { Tid = tid, Count = user.Items.FirstOrDefault(i => i.ItemType == tid).Count, Isn = item.Isn });
+            if (item != null)
+            {
+                user.RemoveItemBySerialNumber(item.Isn, totalItemPrice[tid]);
+                response.Items.Add(new NetUserItemData() { Tid = tid, Count = user.Items.FirstOrDefault(i => i.ItemType == tid)?.Count ?? 0, Isn = item.Isn });
+            }
         }
     }
 
@@ -184,9 +191,11 @@ public static class EventShopHelper
         Logging.WriteLine($"totalCurrencyPrice: {JsonConvert.SerializeObject(totalCurrencyPrices)}", LogType.Debug);
         foreach (int currencyType in totalCurrencyPrices.Keys)
         {
-            var userCurrency = user.Currency.FirstOrDefault(x => x.Key == (CurrencyType)currencyType).Value;
-            if (userCurrency < totalCurrencyPrices[currencyType])
+            if (!user.CanSubtractCurrency((CurrencyType)currencyType, totalCurrencyPrices[currencyType]))
             {
+                long userCurrency = (CurrencyType)currencyType == CurrencyType.FreeCash
+                    ? user.GetCurrencyVal(CurrencyType.FreeCash) + user.GetCurrencyVal(CurrencyType.ChargeCash)
+                    : user.GetCurrencyVal((CurrencyType)currencyType);
                 Logging.WriteLine($"Insufficient funds: Have {userCurrency}, need {totalCurrencyPrices[currencyType]}");
                 return false;
             }
@@ -210,14 +219,22 @@ public static class EventShopHelper
     {
         if (eventId <= 0) return 0;
 
-        if (GameData.Instance.eventManagers.TryGetValue(eventId, out var eventRecord))
+        // Story-event shortcuts identify UI/contents entries, not shops (e.g. 15004).
+        // The story table provides the explicit ContentsShopTable foreign key.
+        var story = GameData.Instance.EventStoryTable.Values
+            .FirstOrDefault(x => x.EventId == eventId && x.ContentsShopId > 0);
+        if (story != null) return story.ContentsShopId;
+
+        // Field events expose a separate ShopEvent whose shortcut is the shop ID.
+        if (GameData.Instance.eventManagers.TryGetValue(eventId, out var eventRecord)
+            && eventRecord.EventSystemType == EventSystemType.ShopEvent
+            && int.TryParse(eventRecord.EventShortcutId, out var shopId)
+            && shopId > 0)
         {
-            if (eventRecord.EventShortcutId is not null && eventRecord.EventShortcutId != "")
-            {
-                return Convert.ToInt32(eventRecord.EventShortcutId);
-            }
+            return shopId;
         }
-        log.Warn($"EventManager not found for EventId: {eventId}");
+
+        log.Warn($"No event shop mapping found for EventId: {eventId}");
         return 0;
     }
 
@@ -246,19 +263,31 @@ public static class EventShopHelper
 
             shop.ShopTid = tableShop.Id;
             shop.ShopCategory = (int)tableShop.ShopCategory;
-            GameData.Instance.ContentsShopProductTable.Values
-                .Where(csp => csp.BundleId == tableShop.BundleId).ToList().ForEach(csp =>
+            foreach (var product in GameData.Instance.ContentsShopProductTable.Values
+                         .Where(product => product.BundleId == tableShop.BundleId)
+                         .OrderBy(product => product.ProductOrder))
+            {
+                shop.List.Add(new NetShopProductInfoData
                 {
-                    var buyCount = userBuyCounts.FirstOrDefault(x => x.ProductTid == csp.Id)?.BuyCount ?? 0;
-                    shop.List.Add(new NetShopProductInfoData
-                    {
-                        Order = csp.ProductOrder,
-                        ProductId = csp.Id,
-                        BuyLimitCount = csp.BuyLimitCount,
-                        BuyCount = buyCount,
-                        // Discount = csp.DiscountProbId,
-                    });
+                    Order = product.ProductOrder,
+                    ProductId = product.Id,
+                    BuyLimitCount = product.BuyLimitCount,
+                    BuyCount = userBuyCounts.FirstOrDefault(x => x.ProductTid == product.Id)?.BuyCount ?? 0,
+                    // The client builds product tiles from the response, not just the static product ID.
+                    GoodsType = (int)product.GoodsType,
+                    GoodsId = product.GoodsId,
+                    GoodsValue = product.GoodsValue,
+                    PriceType = (int)product.PriceType,
+                    PriceId = product.PriceId,
+                    PriceValue = product.PriceValue,
+                    DiscountedPrice = product.PriceValue,
+                    IsLimit = product.IsLimit,
+                    BundleId = product.BundleId,
+                    ProductProb = product.ProductProb,
+                    DiscountProbId = product.DiscountProbId,
+                    AddMark = (int)product.AddMark,
                 });
+            }
 
             return shop;
         }
@@ -284,26 +313,31 @@ public static class EventShopHelper
 
     public static bool UpdateCurrency(User user, int priceId, int priceValue, int quantity, ref ResEventShopBuyProduct response)
     {
-        long totalPrice = priceValue * quantity;
-        if (!user.Currency.TryGetValue((CurrencyType)priceId, out var currentAmount))
+        long totalPrice = (long)priceValue * quantity;
+        CurrencyType currencyType = (CurrencyType)priceId;
+        if (!user.CanSubtractCurrency(currencyType, totalPrice))
         {
+            long currentAmount = currencyType == CurrencyType.FreeCash
+                ? user.GetCurrencyVal(CurrencyType.FreeCash) + user.GetCurrencyVal(CurrencyType.ChargeCash)
+                : user.GetCurrencyVal(currencyType);
             Logging.WriteLine($"Insufficient funds: Have {currentAmount}, need {totalPrice}");
             return false;
         }
 
-        if (currentAmount < totalPrice)
-        {
-            Logging.WriteLine($"Insufficient funds: Have {currentAmount}, need {totalPrice}");
-            return false;
-        }
-        CurrencyType currencyType = (CurrencyType)priceId; // Assuming PriceId maps directly to CurrencyType
-        long newAmount = currentAmount - totalPrice; // calculate new amount
-        user.Currency[currencyType] = newAmount; // update user currency
-        response.Currencies.Add(new NetUserCurrencyData // Update response currency
+        user.SubtractCurrency(currencyType, totalPrice);
+        response.Currencies.Add(new NetUserCurrencyData
         {
             Type = (int)currencyType,
-            Value = newAmount
+            Value = user.GetCurrencyVal(currencyType)
         });
+        if (currencyType == CurrencyType.FreeCash)
+        {
+            response.Currencies.Add(new NetUserCurrencyData
+            {
+                Type = (int)CurrencyType.ChargeCash,
+                Value = user.GetCurrencyVal(CurrencyType.ChargeCash)
+            });
+        }
         return true;
     }
 

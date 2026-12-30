@@ -1,6 +1,7 @@
 using EpinelPS.Controllers.AdminPanel;
 using EpinelPS.Data;
 using EpinelPS.Database;
+using EpinelPS.LobbyServer.Soloraid;
 using EpinelPS.LobbyServer.SoloraidMuseum;
 using EpinelPS.Models.Admin;
 using EpinelPS.Utils;
@@ -321,50 +322,48 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
 
         switch (type)
         {
+            case 3: // Currency
+                foreach (var record in GameData.Instance.CurrencyTable.Values.Where(x => !string.IsNullOrEmpty(x.NameLocalkey)))
+                {
+                    // Paid and free gems share one name in the game
+                    var paid = record.Id == CurrencyType.ChargeCash ? "（付费 / paid）" : "";
+                    AddResult((int)record.Id, record.NameLocalkey, DisplayName(record.NameLocalkey) + paid,
+                        AdminItemNames.ChineseNames(record.NameLocalkey!).Select(n => n + paid), query, results);
+                }
+                break;
             case 4: // Character
                 SearchCharacters(query, results);
                 break;
             case 5: // Item
-                SearchDict(GameData.Instance.itemMaterialTable, r => r.NameLocalkey, query, results);
-                SearchDict(GameData.Instance.ItemEquipTable, r => r.NameLocalkey, query, results);
-                SearchDict(GameData.Instance.ConsumableItems, r => r.NameLocalkey, query, results);
-                SearchDict(GameData.Instance.PieceItems, r => r.NameLocalkey, query, results);
-                SearchDict(GameData.Instance.ItemHarmonyCubeTable, r => r.NameLocalkey, query, results);
+                SearchItems(GameData.Instance.itemMaterialTable, r => r.NameLocalkey, query, results);
+                SearchItems(GameData.Instance.ItemEquipTable, r => r.NameLocalkey, query, results);
+                SearchItems(GameData.Instance.ConsumableItems, r => r.NameLocalkey, query, results);
+                SearchItems(GameData.Instance.PieceItems, r => r.NameLocalkey, query, results);
+                SearchItems(GameData.Instance.ItemHarmonyCubeTable, r => r.NameLocalkey, query, results);
                 break;
             case 6: // Frame
                 SearchDict(GameData.Instance.userFrameTable, r => r.NameLocalkey, query, results);
                 break;
             case 8: // BGM / Jukebox theme
-                foreach (var kv in GameData.Instance.jukeboxListDataRecords)
+                // Songs only: a theme ID sent as BGM fails when the mail is claimed. Themes are type 48.
+                foreach (var song in GameData.Instance.jukeboxListDataRecords.Values)
                 {
-                    var name = kv.Value.Name ?? kv.Value.Bgm ?? kv.Key.ToString();
-                    if (string.IsNullOrEmpty(query) || name.Contains(query, StringComparison.OrdinalIgnoreCase) || kv.Key.ToString().Contains(query))
-                        results.Add(new { id = kv.Key, name });
+                    var name = song.Name ?? song.Bgm ?? song.Id.ToString();
+                    var theme = GameData.Instance.jukeboxThemeDataRecords.GetValueOrDefault(song.Theme)?.NameLocalkey ?? "";
+                    AddResult(song.Id, song.Bgm, name, AdminItemNames.ChineseNames(theme).Select(t => $"{t} - {name}"), query, results);
                 }
-                SearchDict(GameData.Instance.jukeboxThemeDataRecords, r => r.NameLocalkey, query, results);
                 break;
             case 10: // LiveWallpaper
                 SearchDict(GameData.Instance.LiveWallpaperTable, r => r.NameLocalkey, query, results);
                 break;
             case 12: // Costume
-                foreach (var kv in GameData.Instance.CharacterCostumeTable)
+                foreach (var costume in GameData.Instance.CharacterCostumeTable.Values)
                 {
-                    var raw = kv.Value.CostumeNameLocale ?? "";
-                    var cleaned = LookupRealName(raw);
-                    var character = GameData.Instance.CharacterTable.Values.FirstOrDefault(c => c.ResourceId == kv.Value.ResourceId);
-                    var characterName = character == null ? "" : LookupRealName(character.NameLocalkey ?? "");
-                    var displayName = string.IsNullOrWhiteSpace(characterName) || string.IsNullOrWhiteSpace(cleaned)
-                        ? (string.IsNullOrWhiteSpace(cleaned) ? kv.Key.ToString() : cleaned)
-                        : $"{characterName} - {cleaned}";
-                    if (string.IsNullOrEmpty(query) ||
-                        raw.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        cleaned.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        characterName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        displayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        kv.Key.ToString().Contains(query))
-                    {
-                        results.Add(new { id = kv.Key, name = displayName });
-                    }
+                    var key = costume.CostumeNameLocale ?? "";
+                    var owner = GameData.Instance.CharacterTable.Values.FirstOrDefault(c => c.ResourceId == costume.ResourceId)?.NameLocalkey ?? "";
+                    var name = string.Join(" - ", new[] { DisplayName(owner), DisplayName(key) }.Where(n => !string.IsNullOrWhiteSpace(n)));
+                    var aliases = AdminItemNames.ChineseNames(owner).Zip(AdminItemNames.ChineseNames(key), (o, n) => $"{o} - {n}");
+                    AddResult(costume.Id, key, name.Length == 0 ? costume.Id.ToString() : name, aliases, query, results);
                 }
                 break;
             case 43: // FavoriteItem
@@ -376,31 +375,102 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
             case 46: // UserTitle
                 SearchDict(GameData.Instance.userTitleRecords, r => r.NameLocaleKey, query, results);
                 break;
-            case 48: // Album
-                SearchDict(GameData.Instance.albumResourceRecords, r => r.ScenarioNameLocalkey, query, results);
+            case 15: // ItemRandomBox: opened as soon as the mail is claimed
+                SearchItems(GameData.Instance.ConsumableItems.Where(x => x.Value.ItemSubType == ItemSubType.ItemRandomBoxList)
+                    .ToDictionary(x => x.Key, x => x.Value), r => r.NameLocalkey, query, results);
+                break;
+            case 47: // LobbyDecoBackground
+                SearchDict(GameData.Instance.LobbyDecoBackgroundTable, r => r.NameLocalkey, query, results);
+                break;
+            case 48: // Album: rewards of this type are jukebox themes
+                SearchDict(GameData.Instance.jukeboxThemeDataRecords, r => r.NameLocalkey, query, results);
                 break;
         }
 
         return Ok(results.Take(5000));
     }
 
+    // Items also match their Chinese names, whatever language the panel is set to.
+    private static void SearchItems<T>(Dictionary<int, T> items, Func<T, string?> keyOf, string query, List<object> results)
+    {
+        foreach (var (id, item) in items)
+        {
+            var key = keyOf(item) ?? "";
+            var suffix = item is ItemConsumeRecord { UseType: ItemUseType.CurrencyTimeReward, UseValue: > 0 } box
+                ? $" {box.UseValue / 3600.0:0.##}h" : "";
+            AddResult(id, key, DisplayName(key) + suffix, AdminItemNames.ChineseNames(key).Select(n => n + suffix), query, results);
+        }
+    }
+
     private static void SearchDict<T>(Dictionary<int, T> dict, Func<T, string?> nameSelector, string query, List<object> results) where T : class
     {
-        if (string.IsNullOrEmpty(query))
+        foreach (var (id, record) in dict)
         {
-            foreach (var kv in dict)
-                results.Add(new { id = kv.Key, name = LookupRealName(nameSelector(kv.Value) ?? kv.Key.ToString()) });
+            var key = nameSelector(record) ?? "";
+            AddResult(id, key, key.Length == 0 ? id.ToString() : DisplayName(key), AdminItemNames.ChineseNames(key), query, results);
         }
-        else
+    }
+
+    /// <summary>Chinese and English display names of a locale key, for pages rendered on the server.</summary>
+    internal static (string Zh, string En) AdminNames(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return ("", "");
+        string Name(string lang)
         {
-            foreach (var kv in dict)
-            {
-                var raw = nameSelector(kv.Value) ?? "";
-                var display = LookupRealName(raw);
-                if (raw.Contains(query, StringComparison.OrdinalIgnoreCase) || display.Contains(query, StringComparison.OrdinalIgnoreCase) || kv.Key.ToString().Contains(query))
-                    results.Add(new { id = kv.Key, name = display });
-            }
+            var name = AdminItemNames.Resolve(key, lang);
+            return string.IsNullOrWhiteSpace(name) || name == key ? RealNameOrCleaned(key) : name;
         }
+        return (Name("zh"), Name("en"));
+    }
+
+    [HttpGet("soloRaid")]
+    public IActionResult GetSoloRaid()
+    {
+        if (!AdminController.CheckAuth(HttpContext)) return Unauthorized();
+
+        int activeId = SoloRaidHelper.GetRaidId();
+        var bosses = SoloRaidHelper.GetValidRaidIds().Select(id =>
+        {
+            var (zh, en) = AdminNames(SoloRaidHelper.GetBossNameKey(id));
+            return new { id, zh, en, active = id == activeId };
+        }).Reverse().ToList();
+        return Ok(new { mode = GameConfig.Root.SoloRaidMode, activeId, bosses });
+    }
+
+    [HttpPost("soloRaid")]
+    public IActionResult SaveSoloRaid([FromBody] SoloRaidSaveRequest req)
+    {
+        if (!AdminController.CheckAuth(HttpContext)) return Unauthorized();
+
+        if (req.Mode is not ("Latest" or "Fixed" or "AutoCycle"))
+            return BadRequest(new { error = "未知模式 / Unknown mode" });
+        if (req.Mode == "Fixed")
+        {
+            if (!SoloRaidHelper.GetValidRaidIds().Contains(req.FixedId))
+                return BadRequest(new { error = "请先选择一个 Boss / Pick a boss first" });
+            GameConfig.Root.SoloRaidFixedId = req.FixedId;
+        }
+        GameConfig.Root.SoloRaidMode = req.Mode;
+        GameConfig.Save();
+        return Ok(new { ok = true, activeId = SoloRaidHelper.GetRaidId() });
+    }
+
+    private static string DisplayName(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return "";
+        var localized = AdminItemNames.Resolve(key, RequestLanguage.Value);
+        return localized == key ? RealNameOrCleaned(key) : localized;
+    }
+
+    // Aliases are the Chinese names, so Chinese works whatever language the panel is in
+    private static void AddResult(int id, string? key, string name, IEnumerable<string> chinese, string query, List<object> results)
+    {
+        var aliases = chinese.Where(n => !string.IsNullOrWhiteSpace(n) && n != name).Distinct().ToArray();
+        if (query.Length == 0 || id.ToString().Contains(query) ||
+            (key ?? "").Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            aliases.Any(n => n.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            results.Add(new { id, name, aliases });
     }
 
     private static void SearchCharacters(string query, List<object> results)
@@ -418,11 +488,8 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
                 stage++;
                 current = previous;
             }
-            var display = $"{LookupRealName(kv.Value.NameLocalkey ?? kv.Key.ToString())}（stage {stage}）";
-            var raw = kv.Value.NameLocalkey ?? "";
-            if (string.IsNullOrEmpty(query) || raw.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                display.Contains(query, StringComparison.OrdinalIgnoreCase) || kv.Key.ToString().Contains(query))
-                results.Add(new { id = kv.Key, name = display });
+            var key = kv.Value.NameLocalkey ?? "";
+            AddResult(kv.Key, key, $"{(key.Length == 0 ? kv.Key.ToString() : DisplayName(key))}（stage {stage}）", AdminItemNames.ChineseNames(key), query, results);
         }
     }
 

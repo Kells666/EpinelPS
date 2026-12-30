@@ -8,6 +8,7 @@ public class EnterAnomalousIntercept : LobbyMessage
         ReqEnterInterceptAnomalous req = await ReadData<ReqEnterInterceptAnomalous>();
 
         ResEnterInterceptAnomalous response = new();
+        GetUser().AddTrigger(Data.Trigger.InterceptStart, 1);
 
         await WriteDataAsync(response);
     }

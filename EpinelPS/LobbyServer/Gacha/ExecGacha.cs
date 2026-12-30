@@ -225,7 +225,7 @@ public class ExecGacha : LobbyMessage
 
             response.Gacha.Add(gacha);
 
-            user.AddTrigger(Trigger.GachaCharacter, 0, 0);
+            user.AddTrigger(Trigger.GachaCharacter, 1);
         }
 
         // A newly obtained character may satisfy a room unlock condition while

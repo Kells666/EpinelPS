@@ -39,6 +39,7 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
         ResEnterLobbyServer response = new()
         {
             User = LobbyHandler.CreateNetUserDataFromUser(user),
+            Gsn = user.Guild.guildId ?? 0,
             ResetHour = JsonDb.Instance.ResetHourUtcTime,
             Nickname = userDB.Nickname,
             SynchroLv = 1,
@@ -123,6 +124,8 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
             user.OutpostBuildings = defaultBuildings;
             JsonDb.Save();
         }
+
+        LobbyServer.Outpost.GetOutpostData.AddArchiveQuestBuilding(user, response.Outposts);
 
         response.LastClearedNormalMainStageId = user.LastNormalStageCleared;
         response.LastClearedStoryStageId = user.LastStoryStageCleared;

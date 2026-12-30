@@ -12,6 +12,9 @@ public class EventHelper
 
     public static void AddEvents(User user, ref ResGetEventList response)
     {
+        if (ComebackEvent.GetJoinedEvent(user) is { } comeback)
+            response.EventList.Add(comeback.EventData);
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {
@@ -40,13 +43,16 @@ public class EventHelper
             AddEvents(ref response, challengeEvents);
         }
         // add daily mission events
-        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(eventManagers);
+        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddEvents(ref response, dailyMissionEvents);
     }
 
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
     {
+        if (ComebackEvent.GetJoinedEvent(user) is { } comeback)
+            response.EventWithJoinData.Add(comeback);
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {
@@ -76,7 +82,7 @@ public class EventHelper
             AddJoinedEvents(ref response, challengeEvents);
         }
         // add daily mission events
-        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(eventManagers);
+        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddJoinedEvents(ref response, dailyMissionEvents);
     }
@@ -245,6 +251,7 @@ public class EventHelper
         foreach (var eventData in eventDatas)
         {
             // if (eventData.Id == 70115) continue;
+            if (eventData.Id == ComebackEvent.Id) continue; // Per user, never from a banner
             // Avoid adding duplicate events
             if (!response.EventList.Any(e => e.Id == eventData.Id))
             {
@@ -267,7 +274,7 @@ public class EventHelper
     {
         foreach (var eventData in eventDatas)
         {
-            if (eventData.Id == 70115) continue;
+            if (eventData.Id is 70115 or ComebackEvent.Id) continue;
             // Avoid adding duplicate events
             if (!response.EventWithJoinData.Any(e => e.EventData.Id == eventData.Id))
             {
@@ -289,9 +296,15 @@ public class EventHelper
         }
     }
 
-    private static List<NetEventData> GetDailyMissionEventData(List<EventManagerRecord> eventManagers)
+    private static List<NetEventData> GetDailyMissionEventData(User user, List<EventManagerRecord> eventManagers)
     {
         List<NetEventData> events = [];
+
+        // The start must not move: the client ignores claims made before it, and a start of "now" can
+        // read as "not in the event period". Same 21 day offset as the default for other events.
+        using var ctx = GameContext.CreateNew();
+        long registered = ctx.SdkUsers.Find(user.ID)?.RegisterTime ?? 0;
+        long startDate = (registered > 0 ? DateTimeOffset.FromUnixTimeSeconds(registered).UtcDateTime : DateTime.UtcNow).AddDays(-21).Ticks;
 
         var dailyEventIds = GameData.Instance.DailyMissionEventSettingTable.Values.Select(de => de.EventId).ToList();
         log.Debug($"Daily Mission Event IDs: {JsonConvert.SerializeObject(dailyEventIds)}");
@@ -310,8 +323,8 @@ public class EventHelper
             {
                 Id = dailyEvent.Id,
                 EventSystemType = (int)dailyEvent.EventSystemType,
-                EventStartDate = DateTime.UtcNow.Ticks,
-                EventVisibleDate = DateTime.UtcNow.Ticks,
+                EventStartDate = startDate,
+                EventVisibleDate = startDate,
                 EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks,
                 EventEndDate = DateTime.UtcNow.AddDays(30).Ticks
             });

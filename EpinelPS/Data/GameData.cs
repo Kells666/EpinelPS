@@ -29,6 +29,14 @@ public class GameData
     private int currentFile;
 
     public readonly Dictionary<string, FieldMapRecord> MapData = [];
+    public readonly Dictionary<int, List<ArchiveEventQuestRecord_Raw>> ArchiveEventQuestsByManager = [];
+    public readonly Dictionary<int, List<EventQuestStageRecord>> EventQuestStagesByArchiveManager = [];
+
+    public IReadOnlyList<ArchiveEventQuestRecord_Raw> GetArchiveEventQuestsForManager(int managerId) =>
+        ArchiveEventQuestsByManager.TryGetValue(managerId, out var list) ? list : [];
+
+    public IReadOnlyList<EventQuestStageRecord> GetEventQuestStagesForArchiveManager(int managerId) =>
+        EventQuestStagesByArchiveManager.TryGetValue(managerId, out var list) ? list : [];
 
     //ArchiveEvent
     [LoadRecord("ArchiveEventDungeonTable.json", "Id")]
@@ -93,6 +101,10 @@ public class GameData
 
     [LoadRecord("ContentsTutorialTable.json", "Id")]
     public readonly Dictionary<int, ContentsTutorialRecord> TutorialTable = [];
+    [LoadRecord("CharacterShotTable.json", "Id")]
+    public readonly Dictionary<int, CharacterShotRecord> CharacterShotTable = [];
+    [LoadRecord("ElementTable.json", "Id")]
+    public readonly Dictionary<int, ElementRecord> ElementTable = [];
     [LoadRecord("ItemEquipTable.json", "Id")]
 
     public readonly Dictionary<int, ItemEquipRecord> ItemEquipTable = [];
@@ -180,6 +192,12 @@ public class GameData
 
     [LoadRecord("ArchiveEventQuestTable.json", "Id")]
     public readonly Dictionary<int, ArchiveEventQuestRecord_Raw> archiveEventQuestRecords = [];
+    [LoadRecord("EventQuestTable.json", "Id")]
+    public readonly Dictionary<int, EventQuestRecord> EventQuestTable = [];
+    [LoadRecord("ArchiveEventQuestManagerTable.json", "Id")]
+    public readonly Dictionary<int, ArchiveEventQuestManagerRecord_Raw> archiveEventQuestManagerRecords = [];
+    [LoadRecord("EventQuestStageTable.json", "Id")]
+    public readonly Dictionary<int, EventQuestStageRecord> eventQuestStageRecords = [];
     [LoadRecord("ArchiveMessengerConditionTable.json", "Id")]
     public readonly Dictionary<int, ArchiveMessengerConditionRecord> archiveMessengerConditionRecords = [];
 
@@ -206,11 +224,32 @@ public class GameData
     [LoadRecord("CostumeShopTable.json", "Id")]
     public readonly Dictionary<int, CostumeShopRecord> CostumeShopTable = [];
 
+    [LoadRecord("EventBoxGachaTable.json", "Id")]
+    public readonly Dictionary<int, EventBoxGachaRecord> EventBoxGachaTable = [];
+
+    [LoadRecord("EventBoxGachaPriceTable.json", "Id")]
+    public readonly Dictionary<int, EventBoxGachaPriceRecord> EventBoxGachaPriceTable = [];
+
+    [LoadRecord("EventBoxGachaProbTable.json", "Id")]
+    public readonly Dictionary<int, EventBoxGachaProbRecord> EventBoxGachaProbTable = [];
+
+    [LoadRecord("EventBoxGachaRewardTable.json", "Id")]
+    public readonly Dictionary<int, EventBoxGachaRewardRecord> EventBoxGachaRewardTable = [];
+
     [LoadRecord("PackageShopTable.json", "Id")]
     public readonly Dictionary<int, PackageShopRecord> PackageShopTable = [];
 
     [LoadRecord("PackageListTable.json", "Id")]
     public readonly Dictionary<int, PackageListRecord> PackageListTable = [];
+
+    [LoadRecord("MonthlyAmountTable.json", "Id")]
+    public readonly Dictionary<int, MonthlyAmountRecord> MonthlyAmountTable = [];
+
+    [LoadRecord("InterceptAnomalousTable.json", "Id")]
+    public readonly Dictionary<int, InterceptAnomalousRecord_Raw> InterceptAnomalous = [];
+
+    [LoadRecord("InterceptAnomalousManagerTable.json", "Id")]
+    public readonly Dictionary<int, InterceptAnomalousManagerRecord_Raw> InterceptAnomalousManager = [];
 
     [LoadRecord("PackageGroupTable.json", "Id")]
     public readonly Dictionary<int, PackageGroupRecord> PackageGroupTable = [];
@@ -535,6 +574,10 @@ public class GameData
     public readonly Dictionary<int, UserTitleSingleRecord> UserTitleSingleTable = [];
     [LoadRecord("UserTitleTable.json", "Id")]
     public readonly Dictionary<int, UserTitleRecord> userTitleRecords = [];
+    [LoadRecord("CurrencyTable.json", "Id")]
+    public readonly Dictionary<CurrencyType, CurrencyRecord> CurrencyTable = [];
+    [LoadRecord("LobbyDecoBackgroundTable.json", "Id")]
+    public readonly Dictionary<int, LobbyDecoBackgroundRecord_Raw> LobbyDecoBackgroundTable = [];
     [LoadRecord("UserFrameTable.json", "Id")]
     public readonly Dictionary<int, UserFrameRecord> userFrameTable = [];
 
@@ -578,6 +621,13 @@ public class GameData
     public readonly Dictionary<int, SeasonPassRecord> SeasonPassTable = [];
     [LoadRecord("PassMissionTable.json", "Id")]
     public readonly Dictionary<int, PassMissionRecord> PassMissionTable = [];
+
+    [LoadRecord("FreeRewardPassManagerTable.json", "Id")]
+    public readonly Dictionary<int, FreeRewardPassManagerRecord_Raw> FreeRewardPassManagerTable = [];
+    [LoadRecord("FreeRewardPassTable.json", "Id")]
+    public readonly Dictionary<int, FreeRewardPassRecord_Raw> FreeRewardPassTable = [];
+    [LoadRecord("FreeRewardPassMissionTable.json", "Id")]
+    public readonly Dictionary<int, FreeRewardPassMissionRecord_Raw> FreeRewardPassMissionTable = [];
 
     // Event Mission Data Tables
     [LoadRecord("EventMissionListTable.json", "Id")]
@@ -680,6 +730,30 @@ public class GameData
     [LoadRecord("WaveDataTable.wave_Intercept_001.json", "StageId")]
     public readonly Dictionary<int, WaveDataRecord> WaveIntercept001Table = [];
 
+
+    [LoadRecord("UnionRaidManagerTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidManagerRecord> UnionRaidManagerTable = [];
+    [LoadRecord("UnionRaidPresetTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidPresetRecord> UnionRaidPresetTable = [];
+    [LoadRecord("UnionRaidRankingTierTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidRankingTierRecord> UnionRaidRankingTierTable = [];
+    [LoadRecord("UnionRaidAllClearRewardTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidAllClearRewardRecord_Raw> UnionRaidAllClearRewardTable = [];
+
+    // Union
+    [LoadRecord("GuildTable.json", "Grade")]
+    public readonly Dictionary<int, GuildRecord> GuildTable = [];
+    [LoadRecord("GuildEmblemTable.json", "Id")]
+    public readonly Dictionary<int, GuildEmblemRecord> GuildEmblemTable = [];
+
+    [LoadRecord("ShootingRangeTable.json", "Id")]
+    public readonly Dictionary<int, ShootingRangeRecord> ShootingRangeTable = [];
+
+    // Arena
+    [LoadRecord("BotCharacterTable.json", "Id")]
+    public readonly Dictionary<int, BotCharacterRecord> BotCharacterTable = [];
+    [LoadRecord("ArenaRewardTable.json", "MinRank")]
+    public readonly Dictionary<int, ArenaRewardRecord> ArenaRewardTable = [];
 
     //Field
     [LoadRecord("FieldPasswordTable.json", "Id")]
@@ -911,6 +985,11 @@ public class GameData
 
         // sanity checks
         if (QuestDataRecords.Count == 0) throw new Exception("QuestDataRecords should not be empty");
+
+        foreach (var group in archiveEventQuestRecords.Values.GroupBy(q => q.EventQuestManagerId))
+            ArchiveEventQuestsByManager[group.Key] = [.. group.OrderBy(q => q.Id)];
+        foreach (var group in eventQuestStageRecords.Values.GroupBy(s => s.ArchiveEventQuestManagerId))
+            EventQuestStagesByArchiveManager[group.Key] = [.. group.OrderBy(s => s.Id)];
     }
 
     public MainQuestRecord? GetMainQuestForStageClearCondition(int stage)
