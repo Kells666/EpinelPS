@@ -14,7 +14,10 @@ public static class MonthlyCards
         if (!GameData.Instance.MonthlyAmountTable.TryGetValue(tid, out var card)) return "Unknown card";
         if (user.MonthlyCards.TryGetValue(tid, out var current) && current.DaysLeft > 0)
             return $"This card is still active, {current.DaysLeft} days left";
-        user.MonthlyCards[tid] = new MonthlyCardData { DaysLeft = card.Period };
+        // Renewing on the day of the last payment must not pay that day twice.
+        user.MonthlyCards[tid] = new MonthlyCardData { DaysLeft = card.Period, LastClaimedDay = current?.LastClaimedDay ?? 0 };
+        NetRewardData bonus = new() { PassPoint = new() };
+        InAppPurchaseHelper.GrantPackageGroup(user, card.BuyPackageGroupId, ref bonus, allowEmpty: true);
         return null;
     }
 

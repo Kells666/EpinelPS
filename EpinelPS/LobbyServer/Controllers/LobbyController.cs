@@ -27,6 +27,8 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
 
         var userDB = db.Users.Find(user.ID);
 
+        LobbyServer.Shop.InApp.CashPacks.GrantDue(user); // before the balances below are read
+
         TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
         long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
 

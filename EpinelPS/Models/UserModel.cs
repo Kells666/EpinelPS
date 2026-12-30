@@ -67,6 +67,9 @@ public class User
     public List<string> BookmarkedScenarios { get; set; } = [];
     public List<string> SideStoryBookmarks { get; set; } = [];
     public List<string> SubQuestBookmarks { get; set; } = [];
+    // Paid shop packages and 30-day cards at every reset, turned on in the admin panel.
+    public bool AutoCashPacks { get; set; }
+    public bool ShouldSerializeAutoCashPacks() => AutoCashPacks;
     public Dictionary<int, MonthlyCardData> MonthlyCards { get; set; } = []; // key: MonthlyAmountTable id
     public int FriendGiftDay { get; set; }
     public List<long> FriendGiftsSent { get; set; } = [];

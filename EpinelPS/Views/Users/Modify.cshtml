@@ -168,6 +168,16 @@
                     <div class="cheats-section mb-4">
                         <h4 class="section-title" data-i18n="users.modify.inventory">Inventory</h4>
                         <div class="mb-3">
+                            <label class="form-label">付费商店礼包 / Paid shop packs</label>
+                            <div class="d-grid gap-2">
+                                @{ bool cashPacks = mapUser?.AutoCashPacks ?? false; }
+                                <button type="button" class="btn btn-accent text-nowrap" id="cashPacksBtn" onclick="setCashPacks('@Model.ID', '@(cashPacks ? "off" : "on")')">
+                                    <i class="fas fa-gift me-2"></i> <span>@(cashPacks ? "关闭自动领取 / Turn off" : "自动领取全部付费礼包 / Hand out all paid packs")</span>
+                                </button>
+                            </div>
+                            <small class="text-muted">当前：@(cashPacks ? "已开启" : "未开启")。每日、每周、每月礼包和两种 30 天补给品，每次重置后登录时自动发放。 / Daily, weekly and monthly packs and both 30-day cards, paid when you log in after each reset.</small>
+                        </div>
+                        <div class="mb-3">
                             <label class="form-label" for="monthlyCard">30天补给品 / 30-day card</label>
                             <div class="d-grid gap-2">
                                 <select id="monthlyCard" class="form-control">
@@ -411,6 +421,16 @@
         const btn = document.getElementById('comebackBtn');
         btn.disabled = true;
         runCmd('set-comeback-event', function (json) {
+            btn.disabled = false;
+            alert(json.ok ? '已保存，请重新登录游戏 / Saved. Log in to the game again.' : 'Error: ' + json.error);
+            if (json.ok) location.reload();
+        }, userId, state);
+    }
+
+    function setCashPacks(userId, state) {
+        const btn = document.getElementById('cashPacksBtn');
+        btn.disabled = true;
+        runCmd('set-cash-packs', function (json) {
             btn.disabled = false;
             alert(json.ok ? '已保存，请重新登录游戏 / Saved. Log in to the game again.' : 'Error: ' + json.error);
             if (json.ok) location.reload();

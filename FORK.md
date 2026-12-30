@@ -20,7 +20,7 @@ Like the original, everything here is under the [GNU AGPL 3.0](LICENSE).
 - **Characters and gear:** advise progress rewards, overload option lock and reroll, Synchro Device slot fix
 - **Friends:** five pretend friends, so the social point missions can be finished
 - **Smaller fixes:** birthday, story bookmarks, jukebox, tower, profile page
-- **Admin panel:** item name search on the mail page, character list and editor, Solo Raid boss choice, and buttons for map items, Lost Sectors, monthly cards and the comeback event
+- **Admin panel:** item name search on the mail page, character list and editor, Solo Raid boss choice, and buttons for map items, Lost Sectors, monthly cards, the comeback event and paid shop packs at every reset (off by default, no purchase involved)
 
 ## Item names in the admin panel
 

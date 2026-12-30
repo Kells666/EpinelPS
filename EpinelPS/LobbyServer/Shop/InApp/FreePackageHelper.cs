@@ -20,8 +20,21 @@ public static class FreePackageHelper
         if (list == null)
             return false;
 
+        if (!TryGrant(user, list, req.ProductType, ref reward))
+            return false;
+
+        JsonDb.Save();
+        return true;
+    }
+
+    /// <summary>Pays a package if its limit for the current period allows it, and records it as bought.</summary>
+    internal static bool TryGrant(User user, PackageListRecord list, int productType, ref NetRewardData reward)
+    {
+        if (!GameData.Instance.PackageShopTable.TryGetValue(list.ProductId, out var package))
+            return false;
+
         InAppShopBuyRecord? record = user.InAppShopBuyRecords.FirstOrDefault(x =>
-            x.ProductType == req.ProductType && x.ListTid == list.Id);
+            x.ProductType == productType && x.ListTid == list.Id);
         int count = record == null ? 0 : GetCurrentBuyCount(record, list, DateTime.UtcNow);
         if (list.IsLimit && count >= list.BuyLimitCount)
             return false;
@@ -31,12 +44,11 @@ public static class FreePackageHelper
 
         if (record == null)
         {
-            record = new InAppShopBuyRecord { ProductType = req.ProductType, ShopTid = list.ProductId, ListTid = list.Id };
+            record = new InAppShopBuyRecord { ProductType = productType, ShopTid = list.ProductId, ListTid = list.Id };
             user.InAppShopBuyRecords.Add(record);
         }
         record.BuyCount = count + 1;
         record.LastBuyAt = DateTime.UtcNow;
-        JsonDb.Save();
         return true;
     }
 
@@ -68,8 +80,9 @@ public static class FreePackageHelper
 
     private static DateTime GetPeriodStart(ShopBuyLimitType type, DateTime utc)
     {
-        // Game days start at the server reset hour. Weeks start on Tuesday 20:00 UTC, as in User.ShouldResetWeekly.
-        DateTime day = utc.AddHours(-JsonDb.Instance.ResetHourUtcTime).Date;
+        // A game day is named after the date it ends on, as in User.GetDateDay. Counted that way, weeks start on
+        // Tuesday (Monday 20:00 UTC) and months on the 1st, which is what the countdowns in the client show.
+        DateTime day = utc.AddHours(24 - JsonDb.Instance.ResetHourUtcTime).Date;
         return type switch
         {
             ShopBuyLimitType.Daily => day,
