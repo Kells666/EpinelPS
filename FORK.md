@@ -16,6 +16,7 @@ Like the original, everything here is under the [GNU AGPL 3.0](LICENSE).
 - **Interception:** quick battle, Anomaly Interception with rewards
 - **Missions:** more daily, weekly, achievement and event missions count and pay
 - **Quests and events:** side quests, archive events, event challenge stages, Day by Day rewards, 14-day comeback event
+- **Dispatch board:** opens again after later academy lessons, right number of dispatches, unlocks and refresh price from the game tables, dispatches under way survive the daily reset
 - **Characters and gear:** advise progress rewards, overload option lock and reroll, Synchro Device slot fix
 - **Friends:** five pretend friends, so the social point missions can be finished
 - **Smaller fixes:** birthday, story bookmarks, jukebox, tower, profile page

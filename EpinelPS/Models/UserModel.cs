@@ -685,9 +685,7 @@ public class User
                 }
             };
 
-            DispatchResetCount = 0;
-            ResetableData.DispatchCount = GetDispatchCount() + infracore.FunctionList[1].Function;
-            ResetableData.DailyCounselCount[1] = 3 + infracore.FunctionList[2].Function;
+            ResetableData.DailyCounselCount[1] = 3 + (infracore?.FunctionList[2].Function ?? 0);
             GachaDailyFreePulls.Clear();
             DailyDiscountUsed = false;
 
@@ -710,17 +708,6 @@ public class User
         return dateTime.Year * 10000 + dateTime.Month * 100 + dateTime.Day;
     }
 
-    public int GetDispatchCount()
-    {
-
-        int dis1 = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault().DispatchMax;
-        int dis2 = GameData.Instance.DispatchBoardTable.Values.Where(x => x.DispatchType == DispatchType.DispatchCollection && x.DispatchBoardLv == DispatchCollectionLv).FirstOrDefault()?.DispatchMax ?? 0;
-        int dis3 = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.DispatchFavorite && x.DispatchBoardLv == DispatchFavoriteLv).FirstOrDefault()?.DispatchMax ?? 0;
-
-        return dis1 + dis2 + dis3;
-    }
     public static int GenerateMsn()
     {
         long timestamp = DateTime.UtcNow.Ticks;

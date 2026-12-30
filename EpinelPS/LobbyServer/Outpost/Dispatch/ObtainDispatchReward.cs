@@ -1,4 +1,4 @@
-﻿using EpinelPS.Data;
+using EpinelPS.Data;
 using EpinelPS.Database;
 using EpinelPS.LobbyServer.Pass;
 using EpinelPS.Utils;
@@ -11,34 +11,34 @@ public class ObtainDispatchReward : LobbyMessage
     protected override async Task HandleAsync()
     {
         ReqObtainDispatchReward req = await ReadData<ReqObtainDispatchReward>();
+        User user = GetUser();
 
         ResObtainDispatchReward response = new();
-        User user = GetUser();
-        NetRewardData rewardData = new();
-        List<NetUserDispatchData> dispatchDatas = user.UserDispatchData.dispatchDatas;
+        NetRewardData reward = new();
+        long now = DateTime.UtcNow.AddSeconds(5).Ticks; // the client's countdown can finish slightly early
 
-        foreach (var item in req.TidList)
+        foreach (int tid in req.TidList)
         {
-            DispatchRecord? dispatch = GameData.Instance.DispatchTable.Values.Where(c => c.Id == item).FirstOrDefault();
-            int rewardid = dispatch.RewardId;
-            PassHelper.RewardsForUser(user, ref rewardData, rewardid);
-            user.AddUnique(user.DispatchClearList, item);
-            user.UserDispatchData.dispatchDatas.RemoveAll(x => x.Tid == item);
-            dispatchDatas.RemoveAll(x => x.Tid == item);
+            // Only finished dispatches that are still on the board pay, so a repeated request pays nothing.
+            NetUserDispatchData? data = user.UserDispatchData.dispatchDatas?.FirstOrDefault(x => x.Tid == tid);
+            if (data == null || data.IsRun != 1 || data.EndAt > now) continue;
+            if (!GameData.Instance.DispatchTable.TryGetValue(tid, out DispatchRecord? record)) continue;
+
+            PassHelper.RewardsForUser(user, ref reward, record.RewardId);
+            user.UserDispatchData.dispatchDatas!.Remove(data);
+
+            // A dispatch from before the daily reset does not use up one of today's.
+            if (!DispatchHelper.IsCarriedOver(data))
+                user.AddUnique(user.DispatchClearList, tid);
 
             user.AddTrigger(Trigger.SendDispatch, 1, 0);
-            user.AddTrigger(Trigger.SendDispatchGrade, 1, dispatch.DispatchGradeId);
+            user.AddTrigger(Trigger.SendDispatchGrade, 1, record.DispatchGradeId);
         }
 
-
-        List<NetSelectableDispatchData> dispatchtable = user.SelectableDispatchData.Where(x => user.DispatchClearList.Contains(x.SelectTid)).ToList();
-
-        response.Reward = rewardData;
-        response.DispatchList.AddRange(dispatchDatas);
-        response.SelectableDispatchList.AddRange(dispatchtable);
+        response.Reward = reward;
+        response.DispatchList.AddRange(DispatchHelper.Refresh(user));
 
         JsonDb.Save();
         await WriteDataAsync(response);
     }
-
 }
