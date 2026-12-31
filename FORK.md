@@ -17,7 +17,7 @@ Like the original, everything here is under the [GNU AGPL 3.0](LICENSE).
 - **Missions:** more daily, weekly, achievement and event missions count and pay
 - **Quests and events:** side quests, archive events, event challenge stages, Day by Day rewards, 14-day comeback event
 - **Dispatch board:** opens again after later academy lessons, right number of dispatches, unlocks and refresh price from the game tables, dispatches under way survive the daily reset
-- **Characters and gear:** advise progress rewards, overload option lock and reroll, Synchro Device slot fix
+- **Characters and gear:** advise progress rewards, overload option lock and reroll, Synchro Device slot fix, Collection Item upgrades and the R to SR swap follow the game tables and cost no gold
 - **Friends:** five pretend friends, so the social point missions can be finished
 - **Main story:** outpost level-up reward shown after a stage, optional stages no longer count as the chapter boss, Story difficulty finishes main quests
 - **Smaller fixes:** birthday, story bookmarks, jukebox, tower, profile page

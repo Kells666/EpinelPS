@@ -3,92 +3,43 @@ using EpinelPS.Database;
 
 namespace EpinelPS.LobbyServer.FavoriteItem;
 
+/// <summary>Replaces an equipped R Collection Item with an SR one and moves its experience over.</summary>
 [GameRequest("/favoriteitem/exchange")]
 public class UpgradeFavoriteItem : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqIncreaseExpFavoriteItem req = await ReadData<ReqIncreaseExpFavoriteItem>();
+        ReqExchangeFavoriteItem req = await ReadData<ReqExchangeFavoriteItem>();
         User user = GetUser();
 
-        ResEquipFavoriteItem response = new();
+        NetUserFavoriteItemData rItem = user.FavoriteItems.FirstOrDefault(f => f.FavoriteItemId == req.RFavoriteItemId)
+            ?? throw new BadHttpRequestException("R favorite item not found", 400);
+        NetUserFavoriteItemData srItem = user.FavoriteItems.FirstOrDefault(f => f.FavoriteItemId == req.SRFavoriteItemId)
+            ?? throw new BadHttpRequestException("SR favorite item not found", 400);
 
-        NetUserFavoriteItemData? rFavoriteItem = user.FavoriteItems.FirstOrDefault(f => f.FavoriteItemId == req.FavoriteItemId);
-        if (rFavoriteItem == null)
+        if (!GameData.Instance.FavoriteItemTable.TryGetValue(rItem.Tid, out FavoriteItemRecord? rRecord) ||
+            !GameData.Instance.FavoriteItemTable.TryGetValue(srItem.Tid, out FavoriteItemRecord? srRecord) ||
+            rRecord.FavoriteRare != FavoriteItemRare.R || srRecord.FavoriteRare != FavoriteItemRare.SR ||
+            rRecord.WeaponType != srRecord.WeaponType || srItem.Csn != 0)
         {
-            throw new BadHttpRequestException("Favorite item not found", 400);
+            throw new BadHttpRequestException("These favorite items can't be exchanged", 400);
         }
 
-        int srItemTid = rFavoriteItem.Tid + 1;
-
-
-        NetUserFavoriteItemData? srInventoryItem = user.FavoriteItems.FirstOrDefault(f => f.Tid == srItemTid && f.Csn == 0);
-        if (srInventoryItem == null)
+        // Like maintenance, this costs no gold: the response has no currency field
+        int exp = FavoriteItemHelper.GetTotalExp(rRecord, rItem);
+        while (exp > 0 && srItem.Lv < srRecord.MaxLevel)
         {
-            throw new BadHttpRequestException($"No SR-grade favorite item (TID: {srItemTid}) available in inventory for exchange", 400);
+            int part = Math.Min(exp, FavoriteItemHelper.GetNeedExp(srRecord.FavoriteRare, srItem.Lv) - srItem.Exp);
+            if (part <= 0) break;
+            FavoriteItemHelper.AddExp(srRecord, srItem, part);
+            exp -= part;
         }
 
-        (int NewLevel, int RemainingExp, double ConversionRate) expConversion = CalculateExpConversion(rFavoriteItem.Lv, rFavoriteItem.Exp);
-
-        int exchangeCost = 100000; // 100k gold for exchange
-        long goldBefore = user.GetCurrencyVal(CurrencyType.Gold);
-        if (goldBefore < exchangeCost)
-        {
-            throw new BadHttpRequestException($"Insufficient gold for exchange. Required: {exchangeCost}, Available: {goldBefore}", 400);
-        }
-
-        long equippedCharacterCsn = rFavoriteItem.Csn;
-
-        NetUserFavoriteItemData newSrFavoriteItem = new()
-        {
-            FavoriteItemId = user.GenerateUniqueItemId(),
-            Tid = srItemTid,
-            Csn = equippedCharacterCsn, // Maintain equipment status
-            Lv = expConversion.NewLevel,
-            Exp = expConversion.RemainingExp
-        };
-
-
-        int itemCountBefore = user.FavoriteItems.Count;
-        user.FavoriteItems.Remove(rFavoriteItem);
-        user.FavoriteItems.Remove(srInventoryItem);
-        int itemCountAfter = user.FavoriteItems.Count;
-        user.FavoriteItems.Add(newSrFavoriteItem);
-        int finalItemCount = user.FavoriteItems.Count;
-
-        user.AddCurrency(CurrencyType.Gold, -exchangeCost);
-        long goldAfter = user.GetCurrencyVal(CurrencyType.Gold);
-
-
-        foreach (NetUserFavoriteItemData item in user.FavoriteItems)
-        {
-            response.FavoriteItems.Add(item);
-        }
+        srItem.Csn = rItem.Csn;
+        user.FavoriteItems.Remove(rItem);
 
         JsonDb.Save();
 
-
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResExchangeFavoriteItem { FavoriteItem = srItem });
     }
-
-    private static (int NewLevel, int RemainingExp, double ConversionRate) CalculateExpConversion(int rLevel, int rExp)
-    {
-        int totalRExp = (rLevel * 1000) + rExp;
-
-        int totalSRExp = totalRExp;
-
-        int srLevel = totalSRExp / 3000; // Each SR level needs 3000 exp
-        int remainingExp = totalSRExp % 3000;
-
-        if (srLevel > 15)
-        {
-            srLevel = 15;
-            remainingExp = 0;
-        }
-
-        double conversionRate = totalRExp > 0 ? (double)totalSRExp / totalRExp : 1.0;
-
-        return (srLevel, remainingExp, conversionRate);
-    }
-
 }
