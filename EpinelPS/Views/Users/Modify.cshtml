@@ -1,462 +1,344 @@
 @model EpinelPS.Models.Admin.ModUserModel
 
 @{
-    ViewData["Title"] = "修改用户";
+    ViewData["Title"] = Model.Nickname;
+    var mapUser = JsonDb.Instance.Users.FirstOrDefault(u => u.ID == Model.ID);
+    var itemMaps = mapUser == null ? new List<MapItemInfo>() : MapItemHelper.GetMaps(mapUser);
+    var lostSectors = mapUser == null ? new List<LostSectorInfo>() : LostSectorHelper.GetSectors(mapUser);
+    int nextSector = lostSectors.FirstOrDefault(s => s.Locked == "" && !s.Done)?.Id ?? 0;
+    bool cashPacks = mapUser?.AutoCashPacks ?? false;
+    DateTimeOffset? comebackEnd = mapUser?.ComebackEventStartUtc?.AddDays(14);
+    bool comebackOn = comebackEnd > DateTimeOffset.UtcNow;
 }
 
-<div class="adminui-dashboard">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="display-4 mb-0" data-i18n="users.modify.title">修改用户信息</h1>
-        <a asp-action="Index" class="btn btn-outline-light">
-            <i class="fas fa-arrow-left me-2"></i> <span data-i18n="users.modify.backToList">返回列表</span>
-        </a>
+<div class="adminui-dashboard gm-page" data-user="@Model.ID">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h1 class="mb-0">@Model.Nickname</h1>
     </div>
+    <p class="text-muted" data-i18n="gm.relogin">修改之后，请重新登录游戏才能看到变化。</p>
 
-    <div class="row">
-        <div class="col-md-6 mb-4">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="mb-0" data-i18n="users.modify.subtitle">用户信息</h3>
+    <ul class="nav gm-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" id="tab-chars" data-bs-toggle="tab" data-bs-target="#chars" role="tab" aria-controls="chars" aria-selected="true"><i class="fas fa-user-friends me-2" aria-hidden="true"></i><span data-i18n="gm.tabChars">角色</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="tab-rewards" data-bs-toggle="tab" data-bs-target="#rewards" role="tab" aria-controls="rewards" aria-selected="false"><i class="fas fa-gift me-2" aria-hidden="true"></i><span data-i18n="gm.tabRewards">福利</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="tab-progress" data-bs-toggle="tab" data-bs-target="#progress" role="tab" aria-controls="progress" aria-selected="false"><i class="fas fa-flag-checkered me-2" aria-hidden="true"></i><span data-i18n="gm.tabProgress">进度</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="tab-items" data-bs-toggle="tab" data-bs-target="#items" role="tab" aria-controls="items" aria-selected="false"><i class="fas fa-box-open me-2" aria-hidden="true"></i><span data-i18n="gm.tabItems">物品</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="tab-account" data-bs-toggle="tab" data-bs-target="#account" role="tab" aria-controls="account" aria-selected="false"><i class="fas fa-id-card me-2" aria-hidden="true"></i><span data-i18n="gm.tabAccount">账号</span></button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane show active" id="chars" role="tabpanel" aria-labelledby="tab-chars">
+            <partial name="_CharacterList" />
+            <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.batchTitle">一次修改全部角色</h3></div>
+                    <div class="card-body">
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.level">等级</span><small class="text-muted d-block" data-i18n="gm.levelHint">1 到 999</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="999" data-i18n-placeholder="gm.level" placeholder="等级" aria-label="等级" /><button type="button" class="btn btn-accent" data-cmd="set-level"><span data-i18n="gm.apply">应用</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.skill">技能等级</span><small class="text-muted d-block" data-i18n="gm.skillHint">1 到 10</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="10" data-i18n-placeholder="gm.skill" placeholder="技能等级" aria-label="技能等级" /><button type="button" class="btn btn-accent" data-cmd="set-skill-level"><span data-i18n="gm.apply">应用</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.core">突破 / 核心</span><small class="text-muted d-block" data-i18n="gm.coreHint">0 到 3 是突破星数，4 到 10 是核心 1 到 7</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="0" max="10" data-i18n-placeholder="gm.core" placeholder="突破 / 核心" aria-label="突破 / 核心" /><button type="button" class="btn btn-accent" data-cmd="set-core-level"><span data-i18n="gm.apply">应用</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.bond">好感度</span><small class="text-muted d-block" data-i18n="gm.bondHint">1 到 30</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="30" data-i18n-placeholder="gm.bond" placeholder="好感度" aria-label="好感度" /><button type="button" class="btn btn-accent" data-cmd="set-all-bond-level"><span data-i18n="gm.apply">应用</span></button></div>
+                    </div>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <form asp-action="Modify">
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.addTitle">添加</h3></div>
+                    <div class="card-body">
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.addChar">添加一个角色</span><small class="text-muted d-block" data-i18n="gm.addCharHint">填角色 ID。ID 错误可能导致游戏打不开，先用 ID 查询确认。</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="99999999" data-i18n-placeholder="gm.charId" placeholder="角色 ID" aria-label="角色 ID" /><button type="button" class="btn btn-accent" data-cmd="add-character"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.costumes">全部服装</span><small class="text-muted d-block" data-i18n="gm.costumesHint">添加还没有的服装</small></div>
+                        <div class="gm-do"><button type="button" class="btn btn-accent" data-cmd="add-all-costumes"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.collections">全部收藏品</span><small class="text-muted d-block" data-i18n="gm.collectionsHint">添加还没有的收藏品</small></div>
+                        <div class="gm-do"><button type="button" class="btn btn-accent" data-cmd="add-all-collections"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+<hr />
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.allChars">全部角色</span><small class="text-muted d-block" data-i18n="gm.allCharsHint">添加所有还没有的角色，包括隐藏角色，不能一键撤销。</small></div>
+                        <div class="gm-do"><button type="button" class="btn btn-danger" data-cmd="add-all-characters" data-confirm="gm.allCharsConfirm"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <div class="tab-pane" id="rewards" role="tabpanel" aria-labelledby="tab-rewards">
+            <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.packs">付费商店礼包</h3></div>
+                    <div class="card-body">
+                        <p><span class="gm-state @(cashPacks ? "gm-on" : "")" data-i18n="gm.@(cashPacks ? "on" : "off")">@(cashPacks ? "已开启" : "未开启")</span></p>
+                        <p class="text-muted" data-i18n="gm.packsHint">每日、每周、每月礼包和两种 30 天补给品，每次重置后登录时自动发放。</p>
+                        <button type="button" class="btn @(cashPacks ? "btn-outline-light" : "btn-accent")" data-cmd="set-cash-packs" data-value="@(cashPacks ? "off" : "on")" data-reload><span data-i18n="gm.@(cashPacks ? "turnOff" : "turnOn")">@(cashPacks ? "关闭" : "开启")</span></button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.comeback">回归活动</h3></div>
+                    <div class="card-body">
+                        <p>
+                            <span class="gm-state @(comebackOn ? "gm-on" : "")" data-i18n="gm.@(comebackOn ? "on" : comebackEnd != null ? "ended" : "off")">@(comebackOn ? "已开启" : comebackEnd != null ? "已结束" : "未开启")</span>
+                            @if (comebackOn) { <span class="text-muted ms-2"><span data-i18n="gm.until">结束时间：</span>@comebackEnd!.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span> }
+                        </p>
+                        <p class="text-muted" data-i18n="gm.comebackHint">14 天签到。每个奖励只能领取一次，重新开启也不会重置。</p>
+                        <button type="button" class="btn @(comebackOn ? "btn-outline-light" : "btn-accent")" data-cmd="set-comeback-event" data-value="@(comebackOn ? "off" : "on")" data-reload><span data-i18n="gm.@(comebackOn ? "turnOff" : "turnOn")">@(comebackOn ? "关闭" : "开启")</span></button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.cards">30 天补给品</h3></div>
+                    <div class="card-body">
+                        <p class="text-muted" data-i18n="gm.cardsHint">每天登录领取一次。礼包自动发放开启时会自动续期。</p>
+                        @foreach (var (cardId, cardName) in new[] { (2, "30天补给品"), (1, "30天成长补给品") })
+                        {
+                            int cardDays = mapUser != null && mapUser.MonthlyCards.TryGetValue(cardId, out var cardData) ? cardData.DaysLeft : 0;
+                            <div class="gm-row">
+                                <div class="gm-text"><span class="gm-name">@cardName</span></div>
+                                <div class="gm-do">
+                                    @if (cardDays > 0)
+                                    {
+                                        <span class="gm-state gm-on"><span data-i18n="gm.daysLeft">剩余天数：</span>@cardDays</span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-accent" data-cmd="activate-monthly-card" data-value="@cardId" data-reload><span data-i18n="gm.turnOn">开启</span></button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <div class="tab-pane" id="progress" role="tabpanel" aria-labelledby="tab-progress">
+            <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.map">地图收集品</h3></div>
+                    <div class="card-body">
+<p class="text-muted" data-i18n="gm.mapHint">只显示进入过的地图。请先在游戏里离开该地图。</p><div class="gm-row gm-wide"><div class="gm-do"><select class="form-select" id="itemMap" aria-label="地图收集品">
+                            @foreach (var m in itemMaps)
+                            {
+                                <option value="@m.MapId" data-nothing="@(m.Remaining == 0 ? "1" : "0")">@m.Name · @m.Collected / @m.Total</option>
+                            }
+                        </select><button type="button" class="btn btn-accent" data-cmd="collect-map-items" data-reload><span data-i18n="gm.collect">全部收集</span></button></div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.sector">迷失地区</h3></div>
+                    <div class="card-body">
+<p class="text-muted" data-i18n="gm.sectorHint">通关全部战斗并领取所有宝箱，包括魔方。请先在游戏里回到大厅。</p><div class="gm-row gm-wide"><div class="gm-do"><select class="form-select" id="lostSector" aria-label="迷失地区">
+                            @foreach (var s in lostSectors)
+                            {
+                                <option value="@s.Id" data-nothing="@(s.Done ? "1" : "0")" disabled="@(s.Locked != "")" selected="@(s.Id == nextSector)">@s.Name · @(s.Locked != "" ? "未解锁：" + s.Locked : s.Done ? "已完成" : $"战斗 {s.FightsDone} / {s.Fights} · 宝箱 {s.ChestsDone} / {s.Chests}")</option>
+                            }
+                        </select><button type="button" class="btn btn-accent" data-cmd="clear-lost-sector" data-reload><span data-i18n="gm.clear">一键通关并领取</span></button></div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.stages">主线和活动</h3></div>
+                    <div class="card-body">
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.skipStage">通关到指定关卡</span></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="0" max="999" data-i18n-placeholder="gm.chapter" placeholder="章节" aria-label="章节" /><input type="number" class="form-control" min="1" max="999" data-i18n-placeholder="gm.stage" placeholder="关卡" aria-label="关卡" /><button type="button" class="btn btn-accent" data-cmd="complete-stage"><span data-i18n="gm.run">执行</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.tower">无限之塔</span><small class="text-muted d-block" data-i18n="gm.towerHint">跳到指定楼层</small></div>
+                        <div class="gm-do"><select class="form-select" aria-label="无限之塔"><option value="1">极乐净土</option><option value="2">米西利斯</option><option value="3">泰特拉</option><option value="4">朝圣者</option><option value="5">无限之塔</option></select><input type="number" class="form-control" min="1" max="9999" data-i18n-placeholder="gm.floor" placeholder="楼层" aria-label="楼层" /><button type="button" class="btn btn-accent" data-cmd="skip-tower"><span data-i18n="gm.run">执行</span></button></div>
+                    </div>
+<hr />
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.allStages">全部主线关卡</span></div>
+                        <div class="gm-do"><button type="button" class="btn btn-danger" data-cmd="complete-all-stages" data-confirm="gm.allStagesConfirm"><span data-i18n="gm.complete">全部完成</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.allEvents">全部活动关卡</span></div>
+                        <div class="gm-do"><button type="button" class="btn btn-danger" data-cmd="complete-all-event-stages" data-confirm="gm.allEventsConfirm"><span data-i18n="gm.complete">全部完成</span></button></div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.other">教程和对话</h3></div>
+                    <div class="card-body">
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.messenger">管理 Blabla 对话</span></div>
+                        <div class="gm-do"><a class="btn btn-accent" href="/admin/Users/Messenger/@Model.ID"><span data-i18n="gm.open">打开</span></a></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.tutorials">完成所有教程</span></div>
+                        <div class="gm-do"><button type="button" class="btn btn-accent" data-cmd="finish-all-tutorials"><span data-i18n="gm.run">执行</span></button></div>
+                    </div>
+<hr />
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.subquest">解锁所有支线对话</span><small class="text-muted d-block" data-i18n="gm.subquestHint">会绕过所有支线的前置条件。</small></div>
+                        <div class="gm-do"><button type="button" class="btn btn-danger" data-cmd="unlock-all-subquest-messages" data-confirm="users.modify.unlockAllSubquestConfirm"><span data-i18n="gm.run">执行</span></button></div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <div class="tab-pane" id="items" role="tabpanel" aria-labelledby="tab-items">
+            <div class="row g-4">
+            <div class="col-12">
+                <div class="card h-100 ">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.tabItems">物品</h3></div>
+                    <div class="card-body">
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.inv.title">编辑物品</span><small class="text-muted d-block" data-i18n="gm.inv.hint">减少或删除多余的物品，直接设定珠宝等货币的数量。</small></div>
+                        <div class="gm-do"><a class="btn btn-accent" href="/admin/Users/Items/@Model.ID"><span data-i18n="gm.open">打开</span></a></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.mail">用邮件发送</span><small class="text-muted d-block" data-i18n="gm.mailHint">可以直接搜索中文名，一次发送多种物品。</small></div>
+                        <div class="gm-do"><a class="btn btn-accent" href="/admin/Mail"><span data-i18n="gm.open">打开</span></a></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.currency">货币</span><small class="text-muted d-block" data-i18n="gm.currencyHint">修改珠宝、招募券等数量</small></div>
+                        <div class="gm-do"><a class="btn btn-accent" href="/admin/Users/Currency/@Model.ID"><span data-i18n="gm.open">打开</span></a></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.item">添加一个物品</span><small class="text-muted d-block" data-i18n="gm.itemHint">不知道 ID 时，用 ID 查询搜索中文名。</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="99999999" data-i18n-placeholder="gm.itemId" placeholder="物品 ID" aria-label="物品 ID" /><input type="number" class="form-control" min="1" max="999999999" data-i18n-placeholder="gm.amount" placeholder="数量" aria-label="数量" /><button type="button" class="btn btn-accent" data-cmd="add-item"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.materials">全部材料</span><small class="text-muted d-block" data-i18n="gm.materialsHint">每种材料各添加这个数量</small></div>
+                        <div class="gm-do"><input type="number" class="form-control" min="1" max="999999999" data-i18n-placeholder="gm.amount" placeholder="数量" aria-label="数量" /><button type="button" class="btn btn-accent" data-cmd="add-all-materials"><span data-i18n="gm.add">添加</span></button></div>
+                    </div>
+                    <div class="gm-row">
+                        <div class="gm-text"><span class="gm-name" data-i18n="gm.idSearch">ID 查询</span></div>
+                        <div class="gm-do"><a class="btn btn-accent" href="/admin/Search"><span data-i18n="gm.open">打开</span></a></div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <div class="tab-pane" id="account" role="tabpanel" aria-labelledby="tab-account">
+            <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header"><h3 class="mb-0" data-i18n="gm.account">账号信息</h3></div>
+                    <div class="card-body">
+                        <form asp-action="Modify">
                         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-                        <div class="row mb-3">
+                        <div class="row g-3 mb-4">
                             <div class="col-md-6">
-                                <div class="form-group">
-                                    <label asp-for="Username" class="form-label" data-i18n="users.table.username">用户名</label>
-                                    <input asp-for="Username" class="form-control" />
-                                    <span asp-validation-for="Username" class="text-danger"></span>
-                                </div>
+                                <label asp-for="Username" class="form-label" data-i18n="users.table.username">用户名</label>
+                                <input asp-for="Username" class="form-control" />
+                                <span asp-validation-for="Username" class="text-danger"></span>
                             </div>
                             <div class="col-md-6">
-                                <div class="form-group">
-                                    <label asp-for="Nickname" class="form-label" data-i18n="users.table.nickname">昵称</label>
-                                    <input asp-for="Nickname" class="form-control" />
-                                    <span asp-validation-for="Nickname" class="text-danger"></span>
-                                </div>
+                                <label asp-for="Nickname" class="form-label" data-i18n="users.table.nickname">昵称</label>
+                                <input asp-for="Nickname" class="form-control" />
+                                <span asp-validation-for="Nickname" class="text-danger"></span>
                             </div>
                         </div>
-
-                        <div class="row mb-3">
-                            <div class="col-md-12">
-                                <div class="adminui-checkbox-group">
-                                    <div class="adminui-checkbox mb-2">
-                                        <input asp-for="IsAdmin" class="adminui-checkbox-input" />
-                                        <label asp-for="IsAdmin" class="adminui-checkbox-label" data-i18n="users.modify.isAdmin">管理员权限</label>
-                                        <span asp-validation-for="IsAdmin" class="text-danger"></span>
-                                    </div>
-
-                                    <div class="adminui-checkbox mb-2">
-                                        <input asp-for="sickpulls" class="adminui-checkbox-input" data-i18n-title="users.modify.disableGachaHint" />
-                                        <label asp-for="sickpulls" class="adminui-checkbox-label" data-i18n="users.modify.disableGacha" data-i18n-title="users.modify.disableGachaHint">禁用抽卡系统</label>
-                                        <span asp-validation-for="sickpulls" class="text-danger"></span>
-                                    </div>
-
-                                    <div class="adminui-checkbox">
-                                        <input asp-for="IsBanned" class="adminui-checkbox-input" />
-                                        <label asp-for="IsBanned" class="adminui-checkbox-label" data-i18n="users.modify.isBanned">禁止登录</label>
-                                        <span asp-validation-for="IsBanned" class="text-danger"></span>
-                                    </div>
-                                </div>
+                            <div class="adminui-checkbox mb-3">
+                                <input asp-for="sickpulls" class="adminui-checkbox-input" />
+                                <label asp-for="sickpulls" class="adminui-checkbox-label" data-i18n="gm.equal">招募时所有角色概率相同</label>
                             </div>
-                        </div>
-
-                        <div class="form-group mt-4">
-                            <button type="submit" class="btn btn-primary" data-i18n="common.save">
-                                <i class="fas fa-save me-2"></i> 保存
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="mb-0" data-i18n="users.modify.cheats">作弊功能</h3>
-                </div>
-                <div class="card-body">
-                    <div class="cheats-section mb-4">
-                        <h4 class="section-title" data-i18n="users.modify.campaign">战役</h4>
-                        <div class="button-group">
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('complete-stage', '@Model.ID', 'Enter chapter number and stage number (e.g. 1 2)')">
-                                <i class="fas fa-forward me-2"></i> <span data-i18n="users.modify.skipStages">跳过关卡</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmd('complete-all-stages', '@Model.ID')">
-                                <i class="fas fa-flag-checkered me-2"></i> <span data-i18n="users.modify.completeAllStages">完成所有主线关卡</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmd('complete-all-event-stages', '@Model.ID')">
-                                <i class="fas fa-flag me-2"></i> <span data-i18n="users.modify.completeAllEventStages">完成所有活动关卡</span>
-                            </button>
-                            <button class="btn btn-danger" onclick="if (confirm(i18n.t('users.modify.unlockAllSubquestConfirm'))) runSimpleCmd('unlock-all-subquest-messages', '@Model.ID')">
-                                <i class="fas fa-unlock-alt me-2"></i> <span data-i18n="users.modify.unlockAllSubquestMessages">Cheat：解锁所有支线对话</span>
-                            </button>
-                        </div>
-                        @{
-                            var mapUser = JsonDb.Instance.Users.FirstOrDefault(u => u.ID == Model.ID);
-                            var itemMaps = mapUser == null ? new List<MapItemInfo>() : MapItemHelper.GetMaps(mapUser);
-                        }
-                        <div class="mt-3">
-                            <label class="form-label" for="itemMap">地图收集品 / Map pickups</label>
-                            <div class="d-grid gap-2">
-                                <select id="itemMap" class="form-control">
-                                    @foreach (var m in itemMaps)
-                                    {
-                                        <option value="@m.MapId" data-remaining="@m.Remaining">@m.Name · 已收集 @m.Collected / @m.Total</option>
-                                    }
-                                </select>
-                                <button type="button" class="btn btn-accent text-nowrap" id="collectMapBtn" onclick="collectMapItems('@Model.ID')">
-                                    <i class="fas fa-search me-2"></i> <span>全部收集 / Collect all</span>
-                                </button>
+                            <div class="adminui-checkbox mb-3">
+                                <input asp-for="IsAdmin" class="adminui-checkbox-input" />
+                                <label asp-for="IsAdmin" class="adminui-checkbox-label" data-i18n="gm.admin">管理员</label>
                             </div>
-                            <small class="text-muted">只显示进入过的地图。请先在游戏里离开该地图再点击。 / Only maps you have entered. Leave the map in the game first.</small>
-                        </div>
-                        @{
-                            var lostSectors = mapUser == null ? new List<LostSectorInfo>() : LostSectorHelper.GetSectors(mapUser);
-                            int nextSector = lostSectors.FirstOrDefault(s => s.Locked == "" && !s.Done)?.Id ?? 0;
-                        }
-                        <div class="mt-3">
-                            <label class="form-label" for="lostSector">迷失地区 / Lost Sector</label>
-                            <div class="d-grid gap-2">
-                                <select id="lostSector" class="form-control">
-                                    @foreach (var s in lostSectors)
-                                    {
-                                        <option value="@s.Id" data-done="@(s.Done ? "1" : "0")" disabled="@(s.Locked != "")" selected="@(s.Id == nextSector)">@s.Name · @(s.Locked != "" ? "未解锁：" + s.Locked : s.Done ? "已完成" : $"战斗 {s.FightsDone} / {s.Fights} · 宝箱 {s.ChestsDone} / {s.Chests}")</option>
-                                    }
-                                </select>
-                                <button type="button" class="btn btn-accent text-nowrap" id="clearSectorBtn" onclick="clearLostSector('@Model.ID')">
-                                    <i class="fas fa-cube me-2"></i> <span>一键通关并领取奖励 / Clear and collect</span>
-                                </button>
+                            <div class="adminui-checkbox mb-3">
+                                <input asp-for="IsBanned" class="adminui-checkbox-input" />
+                                <label asp-for="IsBanned" class="adminui-checkbox-label" data-i18n="gm.banned">禁止登录</label>
                             </div>
-                            <small class="text-muted">通关所有战斗，并直接领取全部宝箱（包括魔方）。请先在游戏里回到大厅再点击，之后重新登录。 / Clears every fight and collects every chest, cubes included. Return to the lobby in the game first, then log in again.</small>
-                        </div>
-                    </div>
-
-                    <div class="cheats-section mb-4">
-                        <h4 class="section-title" data-i18n="users.modify.characters">Characters:</h4>
-                        <div class="button-group">
-                            <button class="btn btn-accent" onclick="runSimpleCmd('add-all-characters', '@Model.ID')">
-                                <i class="fas fa-users me-2"></i> <span data-i18n="users.modify.addAllChars">添加所有角色</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmd('add-all-costumes', '@Model.ID')">
-                                <i class="fas fa-tshirt me-2"></i> <span data-i18n="users.modify.addAllCostumes">添加所有服装</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmd('add-all-collections', '@Model.ID')">
-                                <i class="fas fa-gem me-2"></i> <span data-i18n="users.modify.addAllCollections">添加所有收藏品</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('add-character', '@Model.ID', 'Enter character ID. Wrong ID may cause game not to boot.')">
-                                <i class="fas fa-user-plus me-2"></i> <span data-i18n="users.modify.addChar">添加角色</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('set-level', '@Model.ID', 'Enter level (1-999) to apply to all characters')">
-                                <i class="fas fa-level-up-alt me-2"></i> <span data-i18n="users.modify.setCharLevels">设置角色等级</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('set-skill-level', '@Model.ID', 'Enter skill level (1-10) to apply to all characters')">
-                                <i class="fas fa-bolt me-2"></i> <span data-i18n="users.modify.setSkillLevels">设置技能等级</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('set-core-level', '@Model.ID', 'core level / 0-3 sets stars')">
-                                <i class="fas fa-star me-2"></i> <span data-i18n="users.modify.setCoreLevel">设置核心等级</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('set-all-bond-level', '@Model.ID', 'Enter bond level (1-30)')">
-                                <i class="fas fa-heart me-2"></i> <span data-i18n="users.modify.setBondLevel">设置角色好感度</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="cheats-section mb-4">
-                        <h4 class="section-title" data-i18n="users.modify.inventory">Inventory</h4>
-                        <div class="mb-3">
-                            <label class="form-label">付费商店礼包 / Paid shop packs</label>
-                            <div class="d-grid gap-2">
-                                @{ bool cashPacks = mapUser?.AutoCashPacks ?? false; }
-                                <button type="button" class="btn btn-accent text-nowrap" id="cashPacksBtn" onclick="setCashPacks('@Model.ID', '@(cashPacks ? "off" : "on")')">
-                                    <i class="fas fa-gift me-2"></i> <span>@(cashPacks ? "关闭自动领取 / Turn off" : "自动领取全部付费礼包 / Hand out all paid packs")</span>
-                                </button>
-                            </div>
-                            <small class="text-muted">当前：@(cashPacks ? "已开启" : "未开启")。每日、每周、每月礼包和两种 30 天补给品，每次重置后登录时自动发放。 / Daily, weekly and monthly packs and both 30-day cards, paid when you log in after each reset.</small>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="monthlyCard">30天补给品 / 30-day card</label>
-                            <div class="d-grid gap-2">
-                                <select id="monthlyCard" class="form-control">
-                                    @foreach (var (cardId, cardName) in new[] { (2, "30天补给品"), (1, "30天成长补给品") })
-                                    {
-                                        int cardDays = mapUser != null && mapUser.MonthlyCards.TryGetValue(cardId, out var cardData) ? cardData.DaysLeft : 0;
-                                        <option value="@cardId">@cardName · @(cardDays > 0 ? $"剩余 {cardDays} 天" : "未开启")</option>
-                                    }
-                                </select>
-                                <button type="button" class="btn btn-accent text-nowrap" id="monthlyCardBtn" onclick="activateMonthlyCard('@Model.ID')">
-                                    <i class="fas fa-calendar-check me-2"></i> <span>开启 30 天每日奖励 / Turn on daily rewards</span>
-                                </button>
-                            </div>
-                            <small class="text-muted">开启后重新登录，每天登录领取一次奖励。 / Log in again after turning it on. Pays once per game day.</small>
-                        </div>
-                        <div class="button-group">
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('add-all-materials', '@Model.ID', 'Enter material amount:')">
-                                <i class="fas fa-tools me-2"></i> <span data-i18n="users.modify.addAllEquip">添加所有装备</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('add-item', '@Model.ID', 'Enter item ID and amount (e.g. 100 5)')">
-                                <i class="fas fa-box-open me-2"></i> <span data-i18n="users.modify.addItem">添加物品</span>
-                            </button>
-                            <a asp-action="Currency" asp-route-id="@Model.ID">
-                                <button class="btn btn-accent">
-                                    <i class="fas fa-coins me-2"></i> <span data-i18n="users.modify.addCurrency">Add Currency</span>
-                                </button>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="cheats-section mb-4">
-                        <h4 class="section-title">回归活动 / Comeback event</h4>
-                        @{
-                            DateTimeOffset? comebackEnd = mapUser?.ComebackEventStartUtc?.AddDays(14);
-                            bool comebackOn = comebackEnd > DateTimeOffset.UtcNow;
-                        }
-                        <p class="mb-2">@(comebackOn ? $"已开启，{comebackEnd!.Value.ToLocalTime():yyyy-MM-dd HH:mm} 结束 / On until then" : comebackEnd != null ? "已结束 / Ended" : "未开启 / Off")</p>
-                        <button type="button" class="btn btn-accent" id="comebackBtn" onclick="setComebackEvent('@Model.ID', '@(comebackOn ? "off" : "on")')">
-                            <i class="fas fa-undo me-2"></i> <span>@(comebackOn ? "关闭回归活动 / Turn off" : "开启 14 天回归活动 / Turn on for 14 days")</span>
-                        </button>
-                        <small class="text-muted d-block mt-1">只对这个玩家生效，每天可领取一次签到奖励，之后重新登录游戏。每个奖励只能领取一次，重新开启也不会重置。 / Only for this player. Log in to the game again. Each reward pays once, even if you turn it on again.</small>
-                    </div>
-
-                    <div class="cheats-section">
-                        <h4 class="section-title" data-i18n="users.modify.misc">其他</h4>
-                        <div class="button-group">
-                            <button class="btn btn-accent" onclick="runSimpleCmd('finish-all-tutorials', '@Model.ID')">
-                                <i class="fas fa-graduation-cap me-2"></i> <span data-i18n="users.modify.finishTutorials">完成所有教程</span>
-                            </button>
-                            <button class="btn btn-accent" onclick="runSimpleCmdWithPr('skip-tower', '@Model.ID', 'Skip tower floor for the selected user, towerid floor (Elysion=1, Misslis=2, Tetra=3, Pilgrim=4, Tribe=5) e.g 1 234')">
-                                <i class="fas fa-building me-2"></i> <span>Skip Tower Floors</span>
-                            </button>
-                            <a asp-action="Messenger" asp-route-id="@Model.ID" class="btn btn-accent">
-                                <i class="fas fa-comments me-2"></i> <span data-i18n="users.modify.messenger">Manage Messenger</span>
-                            </a>
-                        </div>
+                        <button type="submit" class="btn btn-primary mt-2"><i class="fas fa-save me-2"></i><span data-i18n="common.save">保存</span></button>
+                        </form>
                     </div>
                 </div>
             </div>
+            </div>
         </div>
-    </div>
 
-    <div class="container-fluid mt-3">
-        <partial name="_CharacterList" />
     </div>
 </div>
 
-<style>
-    /* adminui风格卡片标题 */
-    .card-header {
-        background-color: var(--adminui-primary);
-        color: var(--adminui-light);
-        font-weight: 600;
-        letter-spacing: 1px;
-        padding: 15px 20px;
-    }
-
-    .card-header h3 {
-        margin: 0;
-        font-size: 1.2rem;
-    }
-
-    /* 作弊功能部分 */
-    .cheats-section {
-        margin-bottom: 20px;
-    }
-
-    .section-title {
-        color: var(--adminui-accent);
-        font-size: 1.1rem;
-        margin-bottom: 10px;
-        font-weight: 600;
-        letter-spacing: 1px;
-        border-bottom: 1px solid var(--adminui-gray);
-        padding-bottom: 8px;
-    }
-
-    .button-group {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-
-    /* 自定义按钮 */
-    .btn-accent {
-        background-color: var(--adminui-accent-dark);
-        color: white;
-        border: none;
-        transition: all var(--transition-fast);
-    }
-
-    .btn-accent:hover {
-        background-color: var(--adminui-accent);
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(232, 62, 140, 0.4);
-        color: white;
-    }
-
-    /* 自定义复选框样式 */
-    .adminui-checkbox-group {
-        margin-top: 10px;
-    }
-
-    .adminui-checkbox {
-        display: flex;
-        align-items: center;
-        margin-bottom: 0;
-    }
-
-    .adminui-checkbox-input {
-        position: absolute;
-        opacity: 0;
-        height: 0;
-        width: 0;
-    }
-
-    .adminui-checkbox-label {
-        position: relative;
-        padding-left: 30px;
-        cursor: pointer;
-        user-select: none;
-    }
-
-    .adminui-checkbox-label:before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 20px;
-        height: 20px;
-        background-color: var(--adminui-gray);
-        border: 1px solid var(--adminui-gray-light);
-        border-radius: var(--radius-sm);
-        transition: all var(--transition-fast);
-    }
-
-    .adminui-checkbox-input:checked + .adminui-checkbox-label:before {
-        background-color: var(--adminui-accent);
-        border-color: var(--adminui-accent);
-    }
-
-    .adminui-checkbox-label:after {
-        content: '\f00c';
-        font-family: 'Font Awesome 5 Free', serif;
-        font-weight: 900;
-        position: absolute;
-        left: 3px;
-        top: 1px;
-        color: white;
-        opacity: 0;
-        transition: opacity var(--transition-fast);
-        font-size: 14px;
-    }
-
-    .adminui-checkbox-input:checked + .adminui-checkbox-label:after {
-        opacity: 1;
-    }
-</style>
-
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Restore scroll position
-        const savedScroll = localStorage.getItem('scrollPosition');
-        if (savedScroll) {
-            window.scrollTo(0, parseInt(savedScroll));
-        }
+    document.addEventListener('DOMContentLoaded', function () {
+        // Stay on the same tab when the page reloads
+        const page = document.querySelector('.gm-page');
+        // Opened from the home page: stay at the top instead of jumping down to the tab's content
+        if (location.hash) { window.scrollTo(0, 0); window.addEventListener('load', () => setTimeout(() => window.scrollTo(0, 0), 0)); }
+        const wanted = document.getElementById('tab-' + (location.hash.slice(1) || sessionStorage.getItem('gmTab') || 'chars'));
+        if (wanted) bootstrap.Tab.getOrCreateInstance(wanted).show();
+        document.querySelectorAll('.gm-tabs [data-bs-toggle="tab"]').forEach(tab => tab.addEventListener('shown.bs.tab', () => {
+            sessionStorage.setItem('gmTab', tab.id.slice(4));
+            history.replaceState(null, '', '#' + tab.id.slice(4));
+        }));
 
-        // --- Collapse state handling ---
-        const collapsedCards = JSON.parse(localStorage.getItem('collapsedCards') || '{}');
-        document.querySelectorAll('.collapse').forEach(collapse => {
-            const collapseId = collapse.id;
-            if (collapsedCards[collapseId] === true) {
-                collapse.classList.remove('show');
-            } else if (collapsedCards[collapseId] === false) {
-                collapse.classList.add('show');
+        const say = sessionStorage.getItem('gmDone');
+        if (say) { sessionStorage.removeItem('gmDone'); showNotification(i18n.t('gm.done'), 'success'); }
+
+        // Every action is a button with data-cmd. Its values come from data-value or from the fields next to it.
+        page.addEventListener('click', function (e) {
+            const button = e.target.closest('[data-cmd]');
+            if (!button) return;
+            let value = button.dataset.value;
+            if (value === undefined) {
+                const fields = [...button.parentElement.querySelectorAll('input, select')];
+                const bad = fields.find(f => !f.value || !f.checkValidity() || f.selectedOptions?.[0]?.disabled);
+                if (bad) {
+                    if (bad.tagName === 'SELECT') showNotification(i18n.t('gm.nothingLeft'), 'warning');
+                    else if (bad.value) bad.reportValidity();
+                    else { bad.focus(); showNotification(i18n.t('gm.fill'), 'warning'); }
+                    return;
+                }
+                if (fields.some(f => f.selectedOptions?.[0]?.dataset.nothing === '1')) { showNotification(i18n.t('gm.nothingLeft'), 'warning'); return; }
+                if (fields.length) value = fields.map(f => f.value).join(' ');
             }
-        });
-
-        let scrollTimeout;
-        window.addEventListener('scroll', function() {
-            clearTimeout(scrollTimeout);
-            scrollTimeout = setTimeout(() => {
-                localStorage.setItem('scrollPosition', window.scrollY);
-            }, 100);
-        });
-
-        document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(button => {
-            button.addEventListener('click', function() {
-                const targetId = this.getAttribute('data-bs-target').replace('#', '');
-                const targetCollapse = document.getElementById(targetId);
-
-                setTimeout(() => {
-                    const collapsedCards = JSON.parse(localStorage.getItem('collapsedCards') || '{}');
-                    collapsedCards[targetId] = !targetCollapse.classList.contains('show');
-                    localStorage.setItem('collapsedCards', JSON.stringify(collapsedCards));
-                }, 100);
-            });
-        });
-
-        document.querySelectorAll('form').forEach(form => {
-            form.addEventListener('submit', function() {
-                localStorage.setItem('scrollPosition', window.scrollY);
-            });
+            if (button.dataset.confirm && !confirm(i18n.t(button.dataset.confirm))) return;
+            button.disabled = true;
+            showNotification(i18n.t('gm.working'), 'info');
+            setTimeout(() => { button.disabled = false; }, button.dataset.confirm ? 180000 : 15000); // runCmd does not call back when the server is gone
+            runCmd(button.dataset.cmd, function (json) {
+                button.disabled = false;
+                if (!json.ok) { showNotification(i18n.t('gm.failed') + json.error, 'error'); return; }
+                if ('reload' in button.dataset || button.closest('#chars')) { sessionStorage.setItem('gmDone', '1'); location.reload(); }
+                else showNotification(i18n.t('gm.done'), 'success');
+            }, page.dataset.user, value);
         });
     });
-
-    function clearLostSector(userId) {
-        const option = document.getElementById('lostSector').selectedOptions[0];
-        if (!option || option.disabled) { alert('没有可通关的迷失地区 / No sector can be cleared'); return; }
-        if (option.dataset.done === '1') { alert('这个迷失地区已经完成 / This sector is already done'); return; }
-        const btn = document.getElementById('clearSectorBtn');
-        btn.disabled = true;
-        runCmd('clear-lost-sector', function (json) {
-            btn.disabled = false;
-            alert(json.ok ? '已通关并领取全部奖励，请重新登录游戏 / Cleared, all rewards collected. Log in to the game again.' : 'Error: ' + json.error);
-            if (json.ok) location.reload();
-        }, userId, option.value);
-    }
-
-    function setComebackEvent(userId, state) {
-        const btn = document.getElementById('comebackBtn');
-        btn.disabled = true;
-        runCmd('set-comeback-event', function (json) {
-            btn.disabled = false;
-            alert(json.ok ? '已保存，请重新登录游戏 / Saved. Log in to the game again.' : 'Error: ' + json.error);
-            if (json.ok) location.reload();
-        }, userId, state);
-    }
-
-    function setCashPacks(userId, state) {
-        const btn = document.getElementById('cashPacksBtn');
-        btn.disabled = true;
-        runCmd('set-cash-packs', function (json) {
-            btn.disabled = false;
-            alert(json.ok ? '已保存，请重新登录游戏 / Saved. Log in to the game again.' : 'Error: ' + json.error);
-            if (json.ok) location.reload();
-        }, userId, state);
-    }
-
-    function activateMonthlyCard(userId) {
-        const btn = document.getElementById('monthlyCardBtn');
-        btn.disabled = true;
-        runCmd('activate-monthly-card', function (json) {
-            btn.disabled = false;
-            alert(json.ok ? '已开启，请重新登录游戏 / Turned on. Log in to the game again.' : 'Error: ' + json.error);
-            if (json.ok) location.reload();
-        }, userId, document.getElementById('monthlyCard').value);
-    }
-
-    function collectMapItems(userId) {
-        const option = document.getElementById('itemMap').selectedOptions[0];
-        if (!option) return;
-        if (option.dataset.remaining === '0') { alert('这张地图已经全部收集 / Nothing left on this map'); return; }
-        const btn = document.getElementById('collectMapBtn');
-        btn.disabled = true;
-        runCmd('collect-map-items', function (json) {
-            btn.disabled = false;
-            alert(json.ok ? `已收集 ${option.dataset.remaining} 个 / Collected ${option.dataset.remaining}` : 'Error: ' + json.error);
-            if (json.ok) location.reload();
-        }, userId, option.value);
-    }
 </script>

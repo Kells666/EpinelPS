@@ -997,7 +997,8 @@ public class GameData
         if (QuestDataRecords.Count == 0) throw new Exception("QuestDataRecords should not be empty");
         foreach (KeyValuePair<int, MainQuestRecord> item in QuestDataRecords)
         {
-            if (item.Value.ConditionId[0].ConditionId == stage)
+            // The second condition is the same stage on Story difficulty
+            if (item.Value.ConditionId.Any(c => c.ConditionId == stage))
             {
                 return item.Value;
             }

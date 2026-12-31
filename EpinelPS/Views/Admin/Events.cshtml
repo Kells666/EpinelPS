@@ -1,334 +1,118 @@
 @using EpinelPS.Data
 @model List<int>
 @{
-    ViewData["Title"] = "Event configuration";
-    var allBanners = GameData.Instance.LobbyPrivateBannerTable.Values.Reverse().ToList();
-    var activeIds = Model;
+    ViewData["Title"] = "Events";
+    var events = EventOverview.All();
+    var newest = events.FirstOrDefault()?.BannerId;
 }
 
-<div class="adminui-dashboard">
-    <form method="post" action="/admin/Events" id="eventForm">
-        @* Top bar *@
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                    <a asp-action="Dashboard" asp-controller="Admin" class="btn btn-outline-primary btn-sm">
-                        <i class="fas fa-arrow-left me-1"></i> <span data-i18n="events.backToList">Back</span>
-                    </a>
-                </div>
-            <h1 class="display-4 mb-0" style="font-size: 1.8rem;" data-i18n="events.title">Event Configuration</h1>
-            <div class="d-flex gap-2">
-                <button type="submit" formaction="/admin/Events/ActivateLatest" class="btn btn-outline-success">
-                    <i class="fas fa-bolt me-2"></i><span data-i18n="events.activateLatest">Activate Latest</span>
-                </button>
-                <button type="submit" class="btn btn-primary px-4">
-                    <i class="fas fa-save me-2"></i><span data-i18n="events.save">Save Configuration</span>
-                </button>
+<form method="post" action="/admin/Events" id="eventForm" class="gm-events">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h1 class="display-4 mb-0" data-i18n="gm.ev.title">Events</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span id="unsaved" class="gm-ev-unsaved" data-i18n="gm.ev.unsaved" hidden>You have unsaved changes</span>
+            <button type="submit" formaction="/admin/Events/ActivateLatest" class="btn btn-secondary" data-i18n="gm.ev.onlyLatest">Only the newest</button>
+            <button type="submit" class="btn btn-primary" data-i18n="gm.ev.save">Save</button>
+        </div>
+    </div>
+    <p class="gm-ev-intro"><span data-i18n="gm.ev.intro"></span><br /><span data-i18n="gm.ev.safe"></span></p>
+
+    <section class="gm-ev-now">
+        <h2 data-i18n="gm.ev.on">Open now</h2>
+        <div id="openNow"></div>
+        <p id="openNone" data-i18n="gm.ev.none" hidden></p>
+    </section>
+
+    <div class="card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0" data-i18n="gm.ev.list">All events</h5>
+            <div class="gm-list-tools">
+                <select id="typeFilter" class="form-select form-select-sm">
+                    <option value="" data-i18n="gm.ev.filterAll">All types</option>
+                    <option value="large" data-i18n="gm.ev.large">Large event</option>
+                    <option value="small" data-i18n="gm.ev.small">Small event</option>
+                    <option value="collab" data-i18n="gm.ev.collab">Collab</option>
+                </select>
+                <input type="search" id="searchBox" class="form-control form-control-sm" placeholder="Search" data-i18n-placeholder="gm.ev.search" />
             </div>
         </div>
-
-        @* Success message *@
-        <div id="saveAlert" class="alert alert-success py-2" style="display: none;"></div>
-
-        @* Active event tags *@
-        <div class="card mb-4">
-            <div class="card-body py-3">
-                <div class="d-flex align-items-center flex-wrap gap-2">
-                    <strong class="me-2" style="min-width: 100px;"><span data-i18n="events.activeCount">Currently active</span> (@activeIds.Count)</strong>
-
-                    @if (activeIds.Count > 0)
-                    {
-                        foreach (var id in activeIds)
-                        {
-                            var banner = allBanners.FirstOrDefault(b => b.Id == id);
-                            if (banner == null) continue;
-                            var name = (banner.PrivateBannerResource ?? "(Unknown)").Replace("btn_event_enter_", "");
-                            <span class="badge d-inline-flex align-items-center gap-1 active-tag" data-id="@id"
-                                  style="background-color: var(--adminui-success); font-size: 0.85rem; padding: 0.3rem 0.6rem;">
-                                @name
-                                <i class="fas fa-times remove-tag" style="cursor: pointer; opacity: 0.7;" data-id="@id"></i>
-                            </span>
-                        }
-                    }
-                    else
-                    {
-                        <span class="text-muted small" data-i18n="events.noSelection">None selected, will show latest event by default</span>
-                    }
-
-
-                </div>
-            </div>
-        </div>
-
-        @* Events table with pagination *@
-        <div class="card" style="margin-bottom: 80px;">
-            <div class="card-header d-flex justify-content-between align-items-center py-2">
-                <h5 class="mb-0"><i class="fas fa-list me-2"></i><span data-i18n="events.allEvents">All Events</span></h5>
-                <div class="d-flex gap-2 align-items-center">
-                    <span style="color: #aaa; font-size: 0.85rem;">
-                        <span data-i18n="events.perPage">Per page</span>
-                        <select id="pageSizeSelect" style="background: #2d2d2f; color: #ccc; border: 1px solid #444; border-radius: 3px; padding: 2px 4px;">
-                            <option value="10">10</option>
-                            <option value="20" selected>20</option>
-                            <option value="50">50</option>
-                            <option value="0" data-i18n="events.perPageAll">All</option>
-                        </select>
-                        <span data-i18n="events.items">items</span>
+        <div class="card-body p-0">
+            @foreach (var item in events)
+            {
+                var isOn = Model.Contains(item.BannerId);
+                <label class="gm-ev-row @(isOn ? "is-on" : "")" data-title="@item.Title"
+                       data-type="@(item.IsLarge ? "large" : "small") @(item.IsCollab ? "collab" : "")"
+                       data-search="@($"{item.Title} {item.Slug} {item.BannerId} {item.EventId} {string.Join(' ', item.Characters.Select(c => c.Zh + " " + c.En))}".ToLowerInvariant())">
+                    <input type="checkbox" name="activeBannerIds" value="@item.BannerId" class="gm-switch" @(isOn ? "checked" : "") />
+                    <span class="gm-ev-main">
+                        <strong>@item.Title</strong>
+                        <span class="gm-ev-kind">
+                            <span data-i18n="gm.ev.@(item.IsLarge ? "large" : "small")"></span>
+                            @if (item.IsCollab) { <span data-i18n="gm.ev.collab"></span> }
+                            @if (item.BannerId == newest) { <span class="is-new" data-i18n="gm.ev.latest"></span> }
+                            @if (item.Month != "") { <span>@item.Month</span> }
+                            <span title="Banner @item.BannerId">ID @item.EventId</span>
+                        </span>
                     </span>
-                    <input type="text" id="searchBox" class="form-control form-control-sm"
-                           placeholder="Search event name..." data-i18n-placeholder="events.searchPlaceholder" style="width: 200px;" />
-                </div>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table mb-0" id="eventTable" style="border-radius: 0;">
-                        <thead style="background-color: #3d3d3f; color: #e0e0e0;">
-                            <tr>
-                                <th style="width: 50px; border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f; color: #e0e0e0;" data-i18n="events.colActive">Active</th>
-                                <th style="border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f; color: #e0e0e0;" data-i18n="events.colName">Event Name</th>
-                                <th style="width: 120px; border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f; color: #e0e0e0;" data-i18n="events.colBannerId">Banner ID</th>
-                                <th style="width: 120px; border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f; color: #e0e0e0;" data-i18n="events.colEventId">Event ID</th>
-                            </tr>
-                        </thead>
-                        <tbody id="eventTbody">
-                            @foreach (var item in allBanners)
-                            {
-                                var isChecked = activeIds.Contains(item.Id);
-                                var name = (item.PrivateBannerResource ?? "(Unknown)").Replace("btn_event_enter_", "");
-                                <tr class="event-row @(isChecked ? "row-active" : "")"
-                                    data-id="@item.Id" data-name="@name" style="display: none;">
-                                    <td class="text-center">
-                                        <input type="checkbox" name="activeBannerIds" value="@item.Id"
-                                               class="form-check-input event-checkbox"
-                                               @(isChecked ? "checked" : "")
-                                               style="transform: scale(1.2); cursor: pointer;" />
-                                    </td>
-                                    <td class="event-name">@name</td>
-                                    <td>@item.Id</td>
-                                    <td>@item.EventId</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @* Pagination footer *@
-            <div class="card-footer d-flex justify-content-between align-items-center py-2"
-                 style="background: #2d2d2f; border-top: 1px solid #444;">
-                <span id="pageInfo" style="color: #aaa; font-size: 0.85rem;"></span>
-                <div class="d-flex gap-1" id="paginationControls"></div>
-            </div>
+                    <span class="gm-ev-what">
+                        <span class="gm-ev-parts">
+                            @foreach (var part in item.Parts) { <span data-i18n="gm.ev.part.@part">@part</span> }
+                        </span>
+                        @if (item.Characters.Count > 0)
+                        {
+                            <span class="gm-ev-chars"><span data-i18n="gm.ev.colRecruit"></span>: <span class="only-zh">@string.Join("、", item.Characters.Select(c => c.Zh))</span><span class="only-other">@string.Join(", ", item.Characters.Select(c => c.En))</span></span>
+                        }
+                        @if (item.BringsOldBanners) { <span class="gm-ev-old" data-i18n="gm.ev.old"></span> }
+                    </span>
+                </label>
+            }
         </div>
-    </form>
-</div>
-
-<style>
-    .row-active {
-        background-color: rgba(56, 178, 121, 0.2) !important;
-    }
-    .row-active td {
-        color: #e0e0e0 !important;
-    }
-    body {
-        padding-bottom: 60px;
-    }
-</style>
+    </div>
+</form>
 
 @section Scripts {
     <script>
-        // ---- Pagination state ----
-        var allRows = [];
-        var currentPage = 1;
-        var pageSize = 20;
-        var filteredRows = [];
-
-        // ---- Collect all rows into JS array ----
         (function () {
-            var tbody = document.getElementById('eventTbody');
-            var rows = document.querySelectorAll('.event-row');
-            rows.forEach(function (r) { tbody.appendChild(r); });
-            allRows = Array.from(rows);
-            filteredRows = allRows.slice();
-            renderPage();
+            const rows = [...document.querySelectorAll('.gm-ev-row')];
+            const boxOf = row => row.querySelector('input');
+            const start = rows.map(r => boxOf(r).checked).join();
+
+            function refresh() {
+                const now = document.getElementById('openNow');
+                now.replaceChildren();
+                rows.forEach(row => {
+                    const on = boxOf(row).checked;
+                    row.classList.toggle('is-on', on);
+                    if (!on) return;
+                    const tag = document.createElement('button');
+                    tag.type = 'button';
+                    tag.className = 'badge active-tag border-0';
+                    tag.textContent = row.dataset.title + '  ×';
+                    tag.onclick = () => { boxOf(row).checked = false; refresh(); };
+                    now.append(tag);
+                });
+                document.getElementById('openNone').hidden = now.childElementCount > 0;
+                document.getElementById('unsaved').hidden = rows.map(r => boxOf(r).checked).join() === start;
+            }
+
+            function filter() {
+                const q = document.getElementById('searchBox').value.toLowerCase().trim();
+                const type = document.getElementById('typeFilter').value;
+                rows.forEach(r => r.hidden = !r.dataset.search.includes(q) || (type !== '' && !r.dataset.type.split(' ').includes(type)));
+            }
+
+            rows.forEach(r => boxOf(r).addEventListener('change', refresh));
+            document.getElementById('searchBox').addEventListener('input', filter);
+            document.getElementById('searchBox').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+            document.getElementById('typeFilter').addEventListener('change', filter);
+            refresh();
+            filter();
         })();
 
-        // ---- Render current page ----
-        function renderPage() {
-            var tbody = document.getElementById('eventTbody');
-            var total = filteredRows.length;
-            var size = pageSize === 0 ? total : pageSize;
-            var pages = size === 0 ? 1 : Math.max(1, Math.ceil(total / size));
-            if (currentPage > pages) currentPage = pages;
-            if (currentPage < 1) currentPage = 1;
-
-            // Hide all, show only current page
-            var start = (currentPage - 1) * size;
-            var end = Math.min(start + size, total);
-            filteredRows.forEach(function (row, i) {
-                row.style.display = (pageSize === 0 || (i >= start && i < end)) ? '' : 'none';
-                // Make sure the row is in the tbody
-                if (row.parentNode !== tbody) tbody.appendChild(row);
-            });
-
-            // Update page info
-            var info = i18n.t('events.pageInfo', { total: total, pages: pages });
-            if (pageSize > 0) {
-                info += i18n.t('events.pageInfoCurrent', { page: currentPage, pages: pages });
-            }
-            document.getElementById('pageInfo').textContent = info;
-
-            // Render pagination buttons
-            renderPagination(pages);
-        }
-
-        // ---- Render pagination controls ----
-        function renderPagination(pages) {
-            var container = document.getElementById('paginationControls');
-            container.innerHTML = '';
-
-            if (pages <= 1 && pageSize !== 0) return;
-
-            var prevBtn = document.createElement('button');
-            prevBtn.className = 'btn btn-sm ' + (currentPage > 1 ? 'btn-outline-primary' : 'btn-outline-secondary disabled');
-            prevBtn.textContent = '‹';
-            prevBtn.onclick = function () { if (currentPage > 1) { currentPage--; renderPage(); } };
-            container.appendChild(prevBtn);
-
-            var maxButtons = 7;
-            var half = Math.floor(maxButtons / 2);
-            var startP = Math.max(1, currentPage - half);
-            var endP = Math.min(pages, startP + maxButtons - 1);
-            if (endP - startP < maxButtons - 1) startP = Math.max(1, endP - maxButtons + 1);
-
-            for (var i = startP; i <= endP; i++) {
-                var btn = document.createElement('button');
-                btn.className = 'btn btn-sm ' + (i === currentPage ? 'btn-primary' : 'btn-outline-primary');
-                btn.textContent = i;
-                btn.onclick = (function (p) { return function () { currentPage = p; renderPage(); }; })(i);
-                container.appendChild(btn);
-            }
-
-            var nextBtn = document.createElement('button');
-            nextBtn.className = 'btn btn-sm ' + (currentPage < pages ? 'btn-outline-primary' : 'btn-outline-secondary disabled');
-            nextBtn.textContent = '›';
-            nextBtn.onclick = function () { if (currentPage < pages) { currentPage++; renderPage(); } };
-            container.appendChild(nextBtn);
-        }
-
-        // ---- Page size change ----
-        document.getElementById('pageSizeSelect').addEventListener('change', function () {
-            pageSize = parseInt(this.value);
-            currentPage = 1;
-            applyFilter();
-        });
-
-        // ---- Search filter ----
-        document.getElementById('searchBox').addEventListener('input', function () {
-            currentPage = 1;
-            applyFilter();
-        });
-
-        function applyFilter() {
-            var q = document.getElementById('searchBox').value.toLowerCase().trim();
-            filteredRows = allRows.filter(function (row) {
-                var name = (row.dataset.name || '').toLowerCase();
-                return !q || name.indexOf(q) !== -1;
-            });
-            renderPage();
-        }
-
-        // ---- Remove tag handler ----
-        function removeTagHandler() {
-            var id = this.dataset.id;
-            var cb = document.querySelector('.event-checkbox[value="' + id + '"]');
-            if (cb) cb.checked = false;
-            this.closest('.active-tag').remove();
-            var row = document.querySelector('.event-row[data-id="' + id + '"]');
-            if (row) row.classList.remove('row-active');
-            var mi = document.querySelector('.add-event-item[data-id="' + id + '"]');
-            if (mi) mi.classList.remove('disabled');
-        }
-        document.querySelectorAll('.remove-tag').forEach(function (el) {
-            el.addEventListener('click', removeTagHandler);
-        });
-
-        // ---- Add from dropdown ----
-        document.querySelectorAll('.add-event-item').forEach(function (el) {
-            el.addEventListener('click', function (e) {
-                e.preventDefault();
-                if (this.classList.contains('disabled')) return;
-                var id = this.dataset.id;
-                var name = this.dataset.name;
-                var checkbox = document.querySelector('.event-checkbox[value="' + id + '"]');
-                if (checkbox) checkbox.checked = true;
-                var row = document.querySelector('.event-row[data-id="' + id + '"]');
-                if (row) row.classList.add('row-active');
-                this.classList.add('disabled');
-
-                var placeholder = document.querySelector('.text-muted.small');
-                if (placeholder) placeholder.remove();
-
-                var addBtn = document.querySelector('.dropdown');
-                if (!addBtn) return;
-
-                var tagHtml = '<span class="badge d-inline-flex align-items-center gap-1 active-tag" data-id="' + id + '" style="background-color: var(--adminui-success); font-size: 0.85rem; padding: 0.3rem 0.6rem;">' + name + ' <i class="fas fa-times remove-tag" style="cursor: pointer; opacity: 0.7;" data-id="' + id + '"></i></span>';
-                addBtn.insertAdjacentHTML('beforebegin', tagHtml);
-                var newRm = document.querySelector('.active-tag[data-id="' + id + '"] .remove-tag');
-                if (newRm) newRm.addEventListener('click', removeTagHandler);
-            });
-        });
-
-        // ---- Click row to toggle checkbox ----
-        document.querySelectorAll('.event-row td:not(:first-child)').forEach(function (td) {
-            td.addEventListener('click', function () {
-                var row = this.closest('.event-row');
-                var cb = row.querySelector('.event-checkbox');
-                if (cb) {
-                    cb.checked = !cb.checked;
-                    cb.dispatchEvent(new Event('change'));
-                }
-            });
-        });
-
-        // ---- Checkbox change sync ----
-        document.querySelectorAll('.event-checkbox').forEach(function (cb) {
-            cb.addEventListener('change', function () {
-                var id = this.value;
-                var row = this.closest('.event-row');
-                var name = row ? row.dataset.name : '';
-                if (this.checked) {
-                    if (row) row.classList.add('row-active');
-                    var mi = document.querySelector('.add-event-item[data-id="' + id + '"]');
-                    if (mi) mi.classList.add('disabled');
-                    if (!document.querySelector('.active-tag[data-id="' + id + '"]')) {
-                        var placeholder = document.querySelector('.text-muted.small');
-                        if (placeholder) placeholder.remove();
-                        var addBtn = document.querySelector('.dropdown');
-                        if (!addBtn) return;
-                        var tagHtml = '<span class="badge d-inline-flex align-items-center gap-1 active-tag" data-id="' + id + '" style="background-color: var(--adminui-success); font-size: 0.85rem; padding: 0.3rem 0.6rem;">' + name + ' <i class="fas fa-times remove-tag" style="cursor: pointer; opacity: 0.7;" data-id="' + id + '"></i></span>';
-                        addBtn.insertAdjacentHTML('beforebegin', tagHtml);
-                        var newRm = document.querySelector('.remove-tag[data-id="' + id + '"]:last-of-type');
-                        if (newRm) newRm.addEventListener('click', removeTagHandler);
-                    }
-                } else {
-                    if (row) row.classList.remove('row-active');
-                    var mi = document.querySelector('.add-event-item[data-id="' + id + '"]');
-                    if (mi) mi.classList.remove('disabled');
-                    var tag = document.querySelector('.active-tag[data-id="' + id + '"]');
-                    if (tag) tag.remove();
-                }
-            });
-        });
-
-        // ---- Success alert ----
         @if (TempData["MessageKey"] != null)
         {
         <text>
-        document.addEventListener('DOMContentLoaded', function () {
-            var alert = document.getElementById('saveAlert');
-            alert.textContent = i18n.t('events.saved');
-            alert.style.display = 'block';
-            setTimeout(function () { alert.style.display = 'none'; }, 4000);
-        });
+        window.addEventListener('load', () => setTimeout(() => gmSay(i18n.t('events.saved'), 'success'), 300));
         </text>
         }
     </script>

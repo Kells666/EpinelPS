@@ -48,6 +48,15 @@ public class EventHelper
         AddEvents(ref response, dailyMissionEvents);
     }
 
+    /// <summary>IDs of every event that switching on this banner adds, as shown on the admin page.</summary>
+    internal static List<int> GetBannerEventIds(LobbyPrivateBannerRecord banner)
+    {
+        var eventManagers = GameData.Instance.eventManagers.Values.ToList();
+        return [.. GetEventData(banner, eventManagers)
+            .Concat(GetEventDataBySystemTypes(banner, eventManagers, [EventSystemType.PickupGachaEvent, EventSystemType.BoxGachaEvent, EventSystemType.LoginEvent]))
+            .Concat(GetChallengeEventData(banner, eventManagers)).Select(e => e.Id).Distinct()];
+    }
+
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
     {
         if (ComebackEvent.GetJoinedEvent(user) is { } comeback)

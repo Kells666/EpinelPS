@@ -19,8 +19,9 @@ Like the original, everything here is under the [GNU AGPL 3.0](LICENSE).
 - **Dispatch board:** opens again after later academy lessons, right number of dispatches, unlocks and refresh price from the game tables, dispatches under way survive the daily reset
 - **Characters and gear:** advise progress rewards, overload option lock and reroll, Synchro Device slot fix
 - **Friends:** five pretend friends, so the social point missions can be finished
+- **Main story:** outpost level-up reward shown after a stage, optional stages no longer count as the chapter boss, Story difficulty finishes main quests
 - **Smaller fixes:** birthday, story bookmarks, jukebox, tower, profile page
-- **Admin panel:** item name search on the mail page, character list and editor, Solo Raid boss choice, and buttons for map items, Lost Sectors, monthly cards, the comeback event and paid shop packs at every reset (off by default, no purchase involved)
+- **Admin panel:** new design with a side menu, sign-in that lasts until you sign out or change the password, an events page that shows what each event contains, an item and currency editor, item name search on the mail page, character list and editor, Solo Raid boss choice, and buttons for map items, Lost Sectors, monthly cards, the comeback event and paid shop packs at every reset (off by default, no purchase involved)
 - **One-click starter:** `StartNikke` opens the server and the launcher together
 
 ## Item names in the admin panel

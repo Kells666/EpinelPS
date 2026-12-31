@@ -4,6 +4,7 @@ using EpinelPS.Database;
 using EpinelPS.LobbyServer.Soloraid;
 using EpinelPS.LobbyServer.SoloraidMuseum;
 using EpinelPS.Models.Admin;
+using EpinelPS.Services;
 using EpinelPS.Utils;
 using EpinelPS.Commands.Core;
 using EpinelPS.Commands.Services;
@@ -60,20 +61,27 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
         {
             if (user.IsAdmin)
             {
-                string tok = new PasetoBuilder().Use(ProtocolVersion.V4, Purpose.Local)
-                    .WithKey(JsonDb.Instance.LauncherTokenKey, Encryption.SymmetricKey)
-                    .AddClaim("userId", user.ID)
-                    .IssuedAt(DateTime.UtcNow)
-                    .Expiration(DateTime.UtcNow.AddDays(2))
-                    .Encode();
-                HttpContext.Response.Cookies.Append("token", tok);
-                return new LoginApiResponse() { OK = true, Token = tok };
+                return new LoginApiResponse() { OK = true, Token = AdminController.SignIn(HttpContext, user) };
             }
             else
             {
                 return new LoginApiResponse() { Message = "User is not an administrator." };
             }
         }
+    }
+
+    [HttpGet("session")]
+    public IActionResult Session()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { ok = AdminController.CheckAuth(HttpContext) });
+    }
+
+    [HttpPost("logout")]
+    public IActionResult Logout()
+    {
+        Response.Cookies.Delete("token");
+        return Ok(new { ok = true });
     }
 
     [HttpPost("RegisterAccount")]
@@ -219,7 +227,7 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
         return Ok(GameData.Instance.MuseumStageTable.Values
             .OrderBy(x => groups.GetValueOrDefault(x.GroupId, int.MaxValue))
             .ThenBy(x => x.Order)
-            .Select(x => new { id = x.Id, groupId = x.GroupId, order = x.Order, name = x.StageName ?? $"Stage {x.Id}" }));
+            .Select(x => new { id = x.Id, groupId = x.GroupId, order = x.Order, name = string.IsNullOrEmpty(x.StageName) ? $"Stage {x.Id}" : AdminNames(x.StageName).Zh }));
     }
 
     [HttpPost("soloRaidMuseum")]
@@ -421,6 +429,17 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
             return string.IsNullOrWhiteSpace(name) || name == key ? RealNameOrCleaned(key) : name;
         }
         return (Name("zh"), Name("en"));
+    }
+
+    [HttpPost("inventory/{id}")]
+    public IActionResult SaveInventory(ulong id, [FromBody] InventorySaveRequest req)
+    {
+        if (!AdminController.CheckAuth(HttpContext)) return Unauthorized();
+
+        var user = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
+        if (user == null) return NotFound();
+        string? error = InventoryEditor.Save(user, req);
+        return Ok(new { ok = error == null, error });
     }
 
     [HttpGet("soloRaid")]

@@ -1,0 +1,161 @@
+@model EpinelPS.Models.Admin.InventoryPage
+@{
+    ViewData["Title"] = "物品";
+    string[] kinds = ["material", "box", "piece", "equip", "cube", "other"];
+}
+
+<div class="gm-inv" data-user="@Model.UserId">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h1 class="mb-0" data-i18n="gm.inv.title">编辑物品</h1>
+        <a href="/admin/Users/Modify/@Model.UserId#items" class="btn btn-secondary" data-i18n="gm.back">返回</a>
+    </div>
+    <p class="gm-ev-intro" data-i18n="gm.inv.intro"></p>
+
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0" data-i18n="gm.currency">货币</h5></div>
+        <div class="card-body gm-inv-money">
+            @foreach (var c in Model.Currencies)
+            {
+                <label class="gm-inv-row" data-zh="@c.Zh" data-en="@c.En">
+                    <span class="gm-inv-name"></span>
+                    <input type="number" class="form-control" min="0" max="999999999999" step="1" required value="@c.Amount" data-currency="@c.Id" data-was="@c.Amount" autocomplete="off" />
+                </label>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0"><span data-i18n="gm.tabItems">物品</span> <small class="text-muted" id="invCount"></small></h5>
+            <div class="gm-list-tools">
+                <select id="invKind" class="form-select form-select-sm">
+                    <option value="" data-i18n="gm.inv.all">全部</option>
+                    @foreach (var k in kinds.Where(k => Model.Items.Any(i => i.Kind == k))) { <option value="@k" data-i18n="gm.inv.kind.@k">@k</option> }
+                </select>
+                <input type="search" id="invSearch" class="form-control form-control-sm" data-i18n-placeholder="gm.inv.search" placeholder="搜索" />
+                <button type="button" class="btn btn-sm btn-outline-danger" id="invMark"></button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @foreach (var i in Model.Items)
+            {
+                <div class="gm-inv-item" data-zh="@i.Zh" data-en="@i.En" data-kind="@i.Kind" data-search="@($"{i.Zh} {i.En} {i.ItemId}".ToLowerInvariant())">
+                    <span class="gm-inv-name"></span>
+                    <span class="gm-inv-info">
+                        <span data-i18n="gm.inv.kind.@i.Kind"></span>
+                        @if (i.Level > 0) { <span>Lv.@i.Level</span> }
+                        <span>ID @i.ItemId</span>
+                    </span>
+                    @if (i.Lock != "")
+                    {
+                        <span class="gm-inv-lock">@i.Count · <span data-i18n="gm.inv.lock.@i.Lock"></span></span>
+                    }
+                    else
+                    {
+                        <span class="gm-inv-do">
+                            <input type="number" class="form-control form-control-sm" min="0" max="999999999" step="1" required value="@i.Count" data-item="@i.Isn" data-was="@i.Count" autocomplete="off" />
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-remove><span data-i18n="gm.inv.remove">删除</span></button>
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+        <div class="card-footer"><button type="button" class="btn btn-sm btn-secondary" id="invMore" data-i18n="gm.inv.more">显示更多</button></div>
+    </div>
+
+    <div class="gm-inv-bar" id="invBar" hidden>
+        <span id="invSum"></span>
+        <button type="button" class="btn btn-secondary" id="invUndo" data-i18n="gm.inv.undo">撤销更改</button>
+        <button type="button" class="btn btn-primary" id="invSave" data-i18n="gm.inv.review">检查并保存</button>
+    </div>
+    <dialog id="invAsk" class="gm-inv-ask">
+        <h3 data-i18n="gm.inv.ask">保存这些更改？</h3>
+        <ul id="invList"></ul>
+        <p data-i18n="gm.inv.note"></p>
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-secondary" id="invNo" data-i18n="gm.inv.cancel">取消</button>
+            <button type="button" class="btn btn-danger" id="invYes" data-i18n="gm.inv.yes">确认保存</button>
+        </div>
+    </dialog>
+</div>
+
+@section Scripts {
+    <script>
+    window.addEventListener('load', () => {
+        const $ = id => document.getElementById(id), root = document.querySelector('.gm-inv');
+        const rows = [...root.querySelectorAll('.gm-inv-item')], inputs = [...root.querySelectorAll('input[data-was]')];
+        const nameOf = el => { const r = el.closest('[data-zh]'); return i18n.currentLang.startsWith('zh') ? r.dataset.zh : r.dataset.en; };
+        const PAGE = 100; let limit = PAGE, shown = [];
+        const changed = () => inputs.filter(i => i.value !== i.dataset.was);
+        const removable = () => shown.map(r => r.querySelector('input[data-item]')).filter(Boolean);
+
+        function paint() {
+            changedMark();
+            $('invMark').textContent = i18n.t('gm.inv.removeShown', { n: removable().length });
+        }
+        function changedMark() {
+            inputs.forEach(i => {
+                const r = i.closest('[data-zh]');
+                r.classList.toggle('is-changed', i.value !== i.dataset.was);
+                r.classList.toggle('is-gone', i.dataset.item !== undefined && i.value === '0');
+            });
+            const n = changed().length;
+            $('invBar').hidden = n === 0;
+            $('invSum').textContent = i18n.t('gm.inv.changes', { n });
+        }
+        function filter() {
+            const q = $('invSearch').value.toLowerCase().trim(), k = $('invKind').value;
+            const hits = rows.filter(r => (!k || r.dataset.kind === k) && r.dataset.search.includes(q));
+            shown = hits.slice(0, limit);
+            const visible = new Set(shown);
+            rows.forEach(r => r.hidden = !visible.has(r));
+            $('invCount').textContent = shown.length + ' / ' + hits.length;
+            $('invMore').parentElement.hidden = hits.length <= shown.length;
+            paint();
+        }
+        function names() { root.querySelectorAll('.gm-inv-name').forEach(e => e.textContent = nameOf(e)); paint(); }
+
+        root.addEventListener('input', e => { if (e.target.dataset.was !== undefined) changedMark(); });
+        root.addEventListener('click', e => {
+            const b = e.target.closest('[data-remove]');
+            if (b) { b.parentElement.querySelector('input').value = '0'; changedMark(); }
+        });
+        $('invMark').onclick = () => { removable().forEach(i => i.value = '0'); changedMark(); };
+        $('invUndo').onclick = () => { inputs.forEach(i => i.value = i.dataset.was); changedMark(); };
+        $('invMore').onclick = () => { limit += PAGE; filter(); };
+        for (const id of ['invSearch', 'invKind']) $(id).addEventListener('input', () => { limit = PAGE; filter(); });
+        $('invNo').onclick = () => $('invAsk').close();
+        $('invSave').onclick = () => {
+            const bad = changed().find(i => !i.checkValidity());
+            if (bad) { $('invSearch').value = ''; $('invKind').value = ''; limit = rows.length; filter(); bad.reportValidity(); return; }
+            $('invList').replaceChildren(...changed().map(i => {
+                const li = document.createElement('li');
+                const gone = i.dataset.item !== undefined && i.value === '0';
+                li.textContent = nameOf(i) + '：' + Number(i.dataset.was).toLocaleString() + ' → ' + (gone ? i18n.t('gm.inv.remove') : Number(i.value).toLocaleString());
+                li.className = gone ? 'is-gone' : '';
+                return li;
+            }));
+            $('invAsk').showModal();
+        };
+        $('invYes').onclick = async () => {
+            $('invYes').disabled = true;
+            const body = { items: {}, currencies: {} };
+            changed().forEach(i => i.dataset.item !== undefined ? body.items[i.dataset.item] = Number(i.value) : body.currencies[i.dataset.currency] = Number(i.value));
+            try {
+                const res = await fetch('/adminapi/inventory/' + root.dataset.user, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                const json = res.ok ? await res.json() : { ok: false, error: 'HTTP ' + res.status };
+                if (!json.ok) throw new Error(json.error);
+                sessionStorage.setItem('gmInvDone', '1');
+                location.reload();
+            } catch (err) {
+                $('invAsk').close();
+                showNotification(i18n.t('gm.failed') + err.message, 'error');
+            }
+            $('invYes').disabled = false;
+        };
+        window.addEventListener('adminui:languageChanged', names);
+        if (sessionStorage.getItem('gmInvDone')) { sessionStorage.removeItem('gmInvDone'); showNotification(i18n.t('gm.inv.saved'), 'success'); }
+        filter(); names(); setTimeout(names, 400);
+    });
+    </script>
+}

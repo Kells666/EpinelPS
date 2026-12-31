@@ -346,6 +346,15 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
         return RedirectToAction(nameof(Modify), new { id });
     }
 
+    [HttpGet("Items/{id}")]
+    public IActionResult Items(ulong id)
+    {
+        if (!AdminController.CheckAuth(HttpContext)) return Redirect("/admin/");
+
+        User? user = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
+        return user == null ? NotFound() : View(InventoryEditor.Describe(user));
+    }
+
     [Route("Currency/{id}")]
     public IActionResult Currency(ulong id)
     {
@@ -490,6 +499,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
     }
 
     [Route("SetPassword/{id}")]
+    [HttpGet]
     public IActionResult SetPassword(ulong id)
     {
         if (!AdminController.CheckAuth(HttpContext)) return Redirect("/admin/");
@@ -507,7 +517,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
 
     // To protect from overposting attacks, please enable the specific properties you want to bind to, for 
     // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
-    [Route("SetPassword")]
+    [Route("SetPassword/{id?}")]
     [HttpPost, ActionName("SetPassword")]
     [ValidateAntiForgeryToken]
     public IActionResult SetPasswordConfirm(ulong? id)
@@ -519,7 +529,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
             return NotFound();
         }
 
-        string? newPw = Request.Form["PasswordHash"];
+        string? newPw = Request.Form["Password"];
         if (string.IsNullOrEmpty(newPw))
         {
             return BadRequest();
@@ -528,8 +538,11 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
         // TODO: use bcrypt
         SdkUser? user = _db.SdkUsers.Find(id);
         if (user == null) return NotFound();
+        bool ownAccount = AdminController.CurrentUserId(HttpContext) == user.ID;
         user.PasswordHash = Convert.ToHexString(sha.ComputeHash(Encoding.ASCII.GetBytes(newPw))).ToLower();
         _db.SaveChanges();
+        // Other browsers are signed out by the change; keep this one signed in when it is the user's own password
+        if (ownAccount) AdminController.SignIn(HttpContext, user);
 
         return View(new ChangeUserPasswordModel()
         {

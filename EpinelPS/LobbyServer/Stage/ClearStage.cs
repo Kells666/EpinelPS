@@ -79,21 +79,15 @@ public class ClearStage : LobbyMessage
                 FinalValue = user.GetCurrencyVal(CurrencyType.FreeCash)
             });
         }
-        // Check if outpost level changed, if so return the reward
-        if (user.OutpostBattleLevel.Level != oldOutpostLevel)
-        {
-            response.OutpostBattleLevelReward = new NetRewardData();
-            response.OutpostBattleLevelReward.Currency.Add(new NetCurrencyData()
-            {
-                Type = (int)CurrencyType.FreeCash,
-                Value = 100 * (user.OutpostBattleLevel.Level - oldOutpostLevel),
-                FinalValue = user.GetCurrencyVal(CurrencyType.FreeCash)
-            });
-        }
 
         if (clearedStage.StageCategory == StageCategory.Normal || clearedStage.StageCategory == StageCategory.Boss || clearedStage.StageCategory == StageCategory.Hard || clearedStage.StageCategory == StageCategory.Story)
         {
-            if (clearedStage.ChapterMod == ChapterMod.Hard)
+            // These three are the last cleared *main* stage. Optional stages are numbered after the
+            // chapter boss, so counting them would claim that the boss was beaten.
+            if (clearedStage.StageType != StageType.Main)
+            {
+            }
+            else if (clearedStage.ChapterMod == ChapterMod.Hard)
             {
                 if (StageId > user.LastHardStageCleared)
                     user.LastHardStageCleared = StageId;
@@ -137,6 +131,17 @@ public class ClearStage : LobbyMessage
             }
         }
 
+        // Check if outpost level changed, if so return the reward
+        if (user.OutpostBattleLevel.Level != oldOutpostLevel)
+        {
+            response.OutpostBattleLevelReward = new NetRewardData() { PassPoint = new() };
+            response.OutpostBattleLevelReward.Currency.Add(new NetCurrencyData()
+            {
+                Type = (int)CurrencyType.FreeCash,
+                Value = 100 * (user.OutpostBattleLevel.Level - oldOutpostLevel),
+                FinalValue = user.GetCurrencyVal(CurrencyType.FreeCash)
+            });
+        }
 
         // Mark chapter as completed if boss stage was completed
         if (clearedStage.StageCategory == StageCategory.Boss && clearedStage.StageType == StageType.Main)
@@ -292,10 +297,22 @@ public class ClearStage : LobbyMessage
 
     public static void ReconcileMainQuests(User user, bool logToConsole = true)
     {
-        if (user.LastNormalStageCleared == 0)
+        // Story difficulty finishes the same quests, so count whichever of the two got further
+        int progress = user.LastNormalStageCleared;
+        if (user.LastStoryStageCleared != 0)
+        {
+            foreach (MainQuestRecord quest in GameData.Instance.QuestDataRecords.Values)
+            {
+                if (quest.Category == Category.CampaignClear && quest.ConditionId.Count > 1 &&
+                    quest.ConditionId[1].ConditionId != 0 && quest.ConditionId[1].ConditionId <= user.LastStoryStageCleared)
+                    progress = Math.Max(progress, quest.ConditionId[0].ConditionId);
+            }
+        }
+
+        if (progress == 0)
             return;
 
-        List<int> validQuests = GetCompletedQuestsForStage(user.LastNormalStageCleared);
+        List<int> validQuests = GetCompletedQuestsForStage(progress);
         if (validQuests.Count == 0)
             return;
 

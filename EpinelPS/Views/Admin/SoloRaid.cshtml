@@ -2,33 +2,33 @@
     ViewData["Title"] = "单人突袭";
 }
 
-<div class="adminui-dashboard" style="padding-bottom: 80px;">
+<div class="adminui-dashboard">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="display-4 mb-0">单人突袭 Boss / Solo Raid</h1>
-        <button type="button" class="btn btn-primary" id="save"><i class="fas fa-save me-2"></i>保存 / Save</button>
+        <h1 class="display-4 mb-0"><span data-i18n="gm.navRaid">单人突袭</span></h1>
+        <button type="button" class="btn btn-primary" id="save"><i class="fas fa-save me-2"></i><span data-i18n="common.save">保存</span></button>
     </div>
-    <p id="status" role="status">加载中 / Loading</p>
+    <p id="status" role="status" class="text-muted"></p>
 
     <div class="card mb-4">
         <div class="card-body">
             <div class="form-check mb-2">
                 <input class="form-check-input" type="radio" name="mode" id="modeLatest" value="Latest" />
-                <label class="form-check-label" for="modeLatest">最新 Boss / Newest boss <small class="text-muted">（默认）</small></label>
+                <label class="form-check-label" for="modeLatest"><span data-i18n="gm.raidLatest">最新 Boss（默认）</span></label>
             </div>
             <div class="form-check mb-2">
                 <input class="form-check-input" type="radio" name="mode" id="modeFixed" value="Fixed" />
-                <label class="form-check-label" for="modeFixed">指定 Boss，在下面选择 / The boss picked below</label>
+                <label class="form-check-label" for="modeFixed"><span data-i18n="gm.raidFixed">指定 Boss，在下面选择</span></label>
             </div>
             <div class="form-check">
                 <input class="form-check-input" type="radio" name="mode" id="modeAutoCycle" value="AutoCycle" />
-                <label class="form-check-label" for="modeAutoCycle">每周自动轮换 / A different boss each week</label>
+                <label class="form-check-label" for="modeAutoCycle"><span data-i18n="gm.raidCycle">每周自动轮换</span></label>
             </div>
         </div>
     </div>
 
     <div class="card">
         <div class="card-body">
-            <input type="text" id="search" class="form-control mb-3" style="max-width: 320px" autocomplete="off" placeholder="搜索 Boss 名字或 ID / Boss name or ID" />
+            <input type="text" id="search" class="form-control mb-3" style="max-width: 320px" autocomplete="off" placeholder="搜索 Boss 名字或 ID" data-i18n-placeholder="gm.raidSearch" />
             <div class="table-responsive" style="max-height: 560px">
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr><th></th><th>ID</th><th>Boss</th><th></th></tr></thead>
@@ -60,7 +60,7 @@
                 row.insertCell().append(radio);
                 row.insertCell().textContent = b.id;
                 row.insertCell().textContent = b.zh + (b.en && b.en !== b.zh ? ' / ' + b.en : '');
-                row.insertCell().textContent = b.active ? '当前 / Active' : '';
+                row.insertCell().textContent = b.active ? i18n.t('gm.raidActive') : '';
                 row.addEventListener('click', () => { picked = b.id; radio.checked = true; setMode('Fixed'); });
                 return row;
             }));
@@ -74,7 +74,7 @@
             picked = data.activeId;
             setMode(data.mode);
             const active = bosses.find(b => b.active);
-            status.textContent = '当前 Boss / Active: ' + (active ? active.zh + ' (' + active.id + ')' : data.activeId);
+            status.textContent = i18n.t('gm.raidActive') + ': ' + (active ? active.zh + (active.en && active.en !== active.zh ? ' (' + active.en + ')' : '') : data.activeId);
             render();
         }
 
@@ -90,13 +90,13 @@
                 const json = await res.json();
                 if (!res.ok) throw new Error(json.error || res.status);
                 await load();
-                status.textContent += '。已保存，请重新登录游戏 / Saved. Log in to the game again.';
+                status.textContent += ' · ' + i18n.t('gm.raidSaved');
             } catch (err) {
-                status.textContent = '保存失败 / Not saved: ' + err.message;
+                status.textContent = i18n.t('gm.failed') + err.message;
             } finally {
                 button.disabled = false;
             }
         });
-        load().catch(err => { status.textContent = '加载失败 / Could not load: ' + err.message; });
+        document.addEventListener('DOMContentLoaded', () => load().catch(err => { status.textContent = i18n.t('gm.failed') + err.message; }));
     })();
 </script>

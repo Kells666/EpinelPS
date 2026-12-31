@@ -4,10 +4,7 @@
 
 <div class="adminui-dashboard">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="display-4 mb-0" style="font-size: 1.8rem;" data-i18n="search.title">ID Search</h1>
-        <a asp-action="Dashboard" asp-controller="Admin" class="btn btn-outline-primary btn-sm">
-            <i class="fas fa-arrow-left me-1"></i> <span data-i18n="search.backToList">Back</span>
-        </a>
+        <h1 class="display-4 mb-0" data-i18n="search.title">ID Search</h1>
     </div>
 
     <div class="card mb-4">
@@ -16,7 +13,7 @@
                 <div class="col-md-4">
                     <label class="form-label" data-i18n="search.type">Type</label>
                     <select id="searchType" class="form-select">
-                        <option value="3">货币 / Currency</option>
+                        <option value="3" data-i18n="gm.currency">货币</option>
                         <option value="4" data-i18n="search.typeCharacter">Character</option>
                         <option value="5" selected data-i18n="search.typeItem">Item</option>
                         <option value="6" data-i18n="search.typeFrame">Frame</option>
@@ -26,7 +23,7 @@
                         <option value="43" data-i18n="search.typeFavoriteItem">Favorite Item</option>
                         <option value="44" data-i18n="search.typeProfileCard">Profile Card</option>
                         <option value="46" data-i18n="search.typeTitle">Title</option>
-                        <option value="47">大厅背景 / Lobby Background</option>
+                        <option value="47" data-i18n="gm.lobbyBg">大厅背景</option>
                         <option value="48" data-i18n="search.typeAlbum">Album</option>
                     </select>
                 </div>
@@ -42,11 +39,11 @@
     </div>
 
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0"><i class="fas fa-list me-2"></i><span data-i18n="search.results">Search Results</span></h5>
-            <div class="d-flex gap-2 align-items-center">
-                <span id="resultCount" style="color: #aaa; font-size: 0.85rem;"></span>
-                <select id="pageSizeSelect" style="background: #2d2d2f; color: #ccc; border: 1px solid #444; border-radius: 3px; padding: 2px 6px; font-size: 0.85rem;">
+            <div class="gm-list-tools">
+                <span id="resultCount"></span>
+                <select id="pageSizeSelect" class="form-select form-select-sm">
                     <option value="20" data-i18n="search.perPage20">20 / page</option>
                     <option value="50" data-i18n="search.perPage50">50 / page</option>
                     <option value="100" data-i18n="search.perPage100">100 / page</option>
@@ -56,27 +53,22 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table mb-0" id="resultTable" style="border-radius: 0;">
-                    <thead style="background-color: #3d3d3f; color: #e0e0e0;">
+                <table class="table mb-0" id="resultTable">
+                    <thead>
                         <tr>
-                            <th style="width: 100px; border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f;" data-i18n="search.colId">ID</th>
-                            <th style="border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f;" data-i18n="search.colName">Name</th>
-                            <th style="width: 100px; border-bottom: 1px solid #555; font-weight: 600; padding: 0.5rem 0.75rem; background-color: #3d3d3f;" data-i18n="search.colAction">Action</th>
+                            <th style="width: 100px" data-i18n="search.colId">ID</th>
+                            <th data-i18n="search.colName">Name</th>
+                            <th style="width: 100px" data-i18n="search.colAction">Action</th>
                         </tr>
                     </thead>
                     <tbody id="resultBody">
-                        <tr><td colspan="3" class="text-center" style="color: #888; padding: 2rem;" data-i18n="search.initialHint">Select a type and enter keywords to search</td></tr>
+                        <tr><td colspan="3" class="text-center" style="color: var(--muted); padding: 2rem;" data-i18n="search.initialHint">Select a type and enter keywords to search</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-    /* _Layout footer is fixed; reserve space so the results card is not covered. */
-    .adminui-dashboard { padding-bottom: 80px; }
-</style>
 
 <script>
     function escapeHtml(text) {
@@ -90,14 +82,14 @@
 
         // Always search - empty query returns all items
 
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: #888; padding: 2rem;">' + i18n.t('search.searching') + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: var(--muted); padding: 2rem;">' + i18n.t('search.searching') + '</td></tr>';
 
         fetch('/adminapi/searchGameData?type=' + type + '&q=' + encodeURIComponent(q) + '&lang=' + encodeURIComponent(localStorage.getItem('adminui_lang') || 'en'))
             .then(function (r) { return r.json(); })
             .then(function (items) {
                 document.getElementById('resultCount').textContent = i18n.t('search.resultsCount', { count: items.length });
                 if (items.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: #888; padding: 2rem;">' + i18n.t('search.noResults') + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: var(--muted); padding: 2rem;">' + i18n.t('search.noResults') + '</td></tr>';
                     return;
                 }
                 window._searchItems = items;
@@ -105,7 +97,7 @@
                 renderSearchPage();
             })
             .catch(function () {
-                tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: #d63a6e; padding: 2rem;">' + i18n.t('search.searchFailed') + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center" style="color: var(--bad); padding: 2rem;">' + i18n.t('search.searchFailed') + '</td></tr>';
             });
     }
 
@@ -132,9 +124,9 @@
             var tr = document.createElement('tr');
             tr.className = 'result-row';
             tr.innerHTML =
-                '<td style="padding: 0.4rem 0.75rem;"><code style="background: #3d3d3f; color: #e0e0e0; padding: 2px 8px; border-radius: 3px; font-size: 0.9rem;">' + item.id + '</code></td>' +
-                '<td style="padding: 0.4rem 0.75rem; color: #ccc;">' + escapeHtml((item.name || '') + (item.aliases && item.aliases.length && !/[\u4e00-\u9fff]/.test(item.name) ? ' (' + item.aliases[0] + ')' : '')) + '</td>' +
-                '<td style="padding: 0.4rem 0.75rem;"><button class="btn btn-sm btn-outline-primary" onclick="copyId(' + item.id + ')">' + i18n.t('search.copyId') + '</button></td>';
+                '<td><code>' + item.id + '</code></td>' +
+                '<td>' + escapeHtml((item.name || '') + (item.aliases && item.aliases.length && !/[\u4e00-\u9fff]/.test(item.name) ? ' (' + item.aliases[0] + ')' : '')) + '</td>' +
+                '<td><button class="btn btn-sm btn-outline-primary" onclick="copyId(' + item.id + ')">' + i18n.t('search.copyId') + '</button></td>';
             tbody.appendChild(tr);
         });
 
@@ -144,7 +136,7 @@
             paginationDiv = document.createElement('div');
             paginationDiv.id = 'searchPagination';
             paginationDiv.className = 'd-flex justify-content-center gap-1 py-2';
-            document.querySelector('.card-body').after(paginationDiv);
+            document.getElementById('resultTable').closest('.card-body').after(paginationDiv);
         }
         paginationDiv.innerHTML = '';
         if (pages <= 1) { paginationDiv.style.display = 'none'; return; }

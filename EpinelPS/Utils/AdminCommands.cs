@@ -410,6 +410,7 @@ public class AdminCommands
     {
         // Group characters by NameCode and always add those with GradeCoreId == 11, 103, and include GradeCoreId == 201
         List<CharacterRecord> allCharacters = [.. GameData.Instance.CharacterTable.Values
+            .Where(c => c.Id != 2500601) // unfinished duplicate of Dorothy, no battle art and skills stop at level 5
             .GroupBy(c => c.NameCode)  // Group by NameCode to treat same NameCode as one character                     3999 = marian
             .SelectMany(g => g.Where(c => c.GradeCoreId == 1 || c.GradeCoreId == 101 || c.GradeCoreId == 201 || c.NameCode == 3999))];
 

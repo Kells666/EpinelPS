@@ -1,8 +1,13 @@
 @{
-    ViewData["Title"] = "Database configuration";
+    ViewData["Title"] = "数据库";
 }
 
-<div class="text-center">
-    <h1 class="display-4" data-i18n="config.database.title">数据库配置</h1>
-    <button id="reloadDB" type="button" class="btn btn-danger" data-i18n-title="config.database.reloadHint" onclick="runSimpleCmd('reload-db')" data-i18n="config.database.reload">重新加载数据库</button>
+<div class="adminui-dashboard">
+    <h1 class="mb-4" data-i18n="config.database.title">数据库配置</h1>
+    <div class="card" style="max-width: 760px"><div class="card-body">
+        <div class="gm-row">
+            <div class="gm-text"><span class="gm-name" data-i18n="config.database.reload">重新加载数据库</span><small class="text-muted d-block" data-i18n="gm.reloadHint">从 db.json 重新读取存档。请先退出游戏。</small></div>
+            <div class="gm-do"><button type="button" class="btn btn-danger" onclick="if (confirm(i18n.t('gm.reloadConfirm'))) runSimpleCmd('reload-db')" data-i18n="gm.reloadButton">重新加载</button></div>
+        </div>
+    </div></div>
 </div>

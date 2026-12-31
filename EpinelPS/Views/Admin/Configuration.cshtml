@@ -1,22 +1,26 @@
 @model EpinelPS.Models.Admin.ServerConfiguration
 
 @{
-    ViewData["Title"] = "Configuration";
+    ViewData["Title"] = "配置";
 }
 
-<div class="text-center">
-    <h1 class="display-4" data-i18n="config.server.title">Server Configuration</h1>
-    <form asp-action="Configuration">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        <dl class="row">
-            <dt class="col-sm-2" data-i18n="config.server.logLevel">日志级别:</dt>
-            <dd class="col-sm-10">
-                @Html.DropDownListFor(model => model.LogType, Html.GetEnumSelectList<LogType>(), "", new { @class = "form-control" })
-            </dd>
-        </dl>
-        <div class="form-group">
-        <button id="reloadDB" type="button" class="btn btn-danger" data-i18n-title="config.server.updateResourcesHint" onclick="runSimpleCmd('update-server')" data-i18n="config.server.updateResources">Update resources</button>
-            <button type="submit" class="btn btn-primary" data-i18n="common.save"></button>
+<div class="adminui-dashboard">
+    <h1 class="mb-4" data-i18n="config.server.title">服务器配置</h1>
+    <div class="card" style="max-width: 760px"><div class="card-body">
+        <form asp-action="Configuration">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="gm-row">
+                <div class="gm-text"><label class="gm-name" for="LogType" data-i18n="config.server.logLevel">日志级别:</label></div>
+                <div class="gm-do">
+                    @Html.DropDownListFor(model => model.LogType, Html.GetEnumSelectList<LogType>(), "", new { @class = "form-select" })
+                    <button type="submit" class="btn btn-primary" data-i18n="common.save">保存</button>
+                </div>
+            </div>
+        </form>
+        <hr />
+        <div class="gm-row">
+            <div class="gm-text"><span class="gm-name" data-i18n="gm.update">更新游戏资源</span><small class="text-muted d-block" data-i18n="gm.updateHint">从官方服务器下载新版本信息。游戏版本不一致时，服务器可能无法使用。</small></div>
+            <div class="gm-do"><button type="button" class="btn btn-danger" onclick="if (confirm(i18n.t('gm.updateConfirm'))) runSimpleCmd('update-server')" data-i18n="gm.updateButton">更新</button></div>
         </div>
-    </form>
+    </div></div>
 </div>

@@ -1,4 +1,4 @@
-﻿using EpinelPS.Database;
+using EpinelPS.Database;
 using EpinelPS.Data;
 using EpinelPS.Models.Admin;
 using EpinelPS.Utils;
@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using Paseto;
 using Paseto.Builder;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace EpinelPS.Controllers.AdminPanel;
 
@@ -14,7 +16,10 @@ public class AdminController(ILogger<AdminController> logger) : Controller
 {
     private readonly ILogger<AdminController> _logger = logger;
 
-    public static bool CheckAuth(HttpContext context)
+    public static bool CheckAuth(HttpContext context) => CurrentUserId(context) != 0;
+
+    /// <summary>The signed-in administrator, or 0.</summary>
+    public static ulong CurrentUserId(HttpContext context)
     {
         var db = context.RequestServices.GetRequiredService<GameContext>();
         string? token = context.Request.Cookies["token"] ?? context.Request.Headers.Authorization.ToString().Replace("Bearer ", "");
@@ -29,13 +34,42 @@ public class AdminController(ILogger<AdminController> logger) : Controller
             {
                 var id = ((System.Text.Json.JsonElement)encryptionToken.Paseto.Payload["userId"]).GetUInt64();
 
-                if (id == 0) return false;
+                if (id == 0) return 0;
 
-                return db.SdkUsers.Where(x => x.ID == id && x.IsAdmin).Any();
+                var user = db.SdkUsers.FirstOrDefault(x => x.ID == id && x.IsAdmin);
+                if (user != null
+                    && encryptionToken.Paseto.Payload.TryGetValue("panel", out var stamp)
+                    && stamp?.ToString() == PasswordStamp(user))
+                    return id;
             }
         }
         catch { }
-        return false;
+        return 0;
+    }
+
+    // Part of every sign-in, so changing the password ends the sign-ins made with the old one
+    private static string PasswordStamp(SdkUser user) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.ID + ":" + user.PasswordHash)))[..32];
+
+    /// <summary>Signs the browser in until the user signs out, for at most a year.</summary>
+    public static string SignIn(HttpContext context, SdkUser user)
+    {
+        var lifetime = TimeSpan.FromDays(365);
+        string token = new PasetoBuilder().Use(ProtocolVersion.V4, Purpose.Local)
+            .WithKey(JsonDb.Instance.LauncherTokenKey, Encryption.SymmetricKey)
+            .AddClaim("userId", user.ID)
+            .AddClaim("panel", PasswordStamp(user))
+            .IssuedAt(DateTime.UtcNow)
+            .Expiration(DateTime.UtcNow.Add(lifetime))
+            .Encode();
+        context.Response.Cookies.Append("token", token, new CookieOptions
+        {
+            MaxAge = lifetime,
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = context.Request.IsHttps
+        });
+        return token;
     }
 
     [Route("dashboard")]
@@ -43,6 +77,10 @@ public class AdminController(ILogger<AdminController> logger) : Controller
     {
         if (!CheckAuth(HttpContext)) return Redirect("/admin/");
 
+        // The nickname is kept in the account database, not in the save
+        var players = JsonDb.Instance.Users;
+        if (players.Count == 1)
+            ViewData["Nickname"] = HttpContext.RequestServices.GetRequiredService<GameContext>().Users.Find(players[0].ID)?.Nickname;
         return View();
     }
     [Route("Events")]

@@ -4,8 +4,7 @@
 
 <div class="adminui-dashboard">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="display-4 mb-0" style="font-size:1.8rem;" data-i18n="soloRaidMuseum.title">单人突击博物馆记录</h1>
-        <a href="/admin/dashboard" class="btn btn-outline-primary btn-sm" data-i18n="soloRaidMuseum.back">返回</a>
+        <h1 class="display-4 mb-0" data-i18n="soloRaidMuseum.title">单人突击博物馆记录</h1>
     </div>
     <div class="card mb-4"><div class="card-body">
         <div class="row g-2 align-items-end">
@@ -59,5 +58,5 @@ async function init(){
   const stages=await fetch('/adminapi/soloRaidMuseum/stages').then(r=>r.ok?r.json():[]); const select=document.getElementById('stageId');
   stages.forEach((s,i)=>{const o=document.createElement('option');o.value=s.id;o.textContent=i18n.t('soloRaidMuseum.stageOption',{group:s.groupId,stage:s.order,name:s.name,id:s.id});if(i===0)o.selected=true;select.appendChild(o);});
 }
-init();
+document.addEventListener('DOMContentLoaded', init);
 </script>

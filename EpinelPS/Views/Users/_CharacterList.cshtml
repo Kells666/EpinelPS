@@ -4,29 +4,30 @@
     static IEnumerable<string> Values(IEnumerable<string> all) => all.Where(v => v.Length > 0).Distinct().Order();
 }
 
-<div class="card" style="margin-bottom: 80px;">
+<div class="card" style="margin-bottom: 24px;">
     <div class="card-header">
-        <h3 class="mb-0">角色列表 / Characters</h3>
+        <h3 class="mb-0" data-i18n="gm.tabChars">角色</h3>
     </div>
     <div class="card-body">
+        <p class="text-muted" data-i18n="gm.charHint">点「编辑」修改技能等级和超载装备。</p>
         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-            <input type="text" id="charSearch" class="form-control" style="max-width: 280px" autocomplete="off" placeholder="搜索名字或 ID / Name or ID" />
-            <select id="charCorp" class="form-select" style="max-width: 200px" aria-label="厂商">
-                <option value="">全部厂商 / Manufacturer</option>
+            <input type="text" id="charSearch" class="form-control" style="max-width: 280px" autocomplete="off" placeholder="搜索名字或 ID" />
+            <select id="charCorp" class="form-select" style="max-width: 170px" aria-label="厂商">
+                <option value="">全部厂商</option>
                 @foreach (var v in Values(Model.Characters.Select(c => c.Manufacturer)))
                 {
                     <option value="@v">@v</option>
                 }
             </select>
             <select id="charElement" class="form-select" style="max-width: 180px" aria-label="属性">
-                <option value="">全部属性 / Element</option>
+                <option value="">全部属性</option>
                 @foreach (var v in Values(Model.Characters.Select(c => c.Element)))
                 {
                     <option value="@v">@v</option>
                 }
             </select>
             <select id="charWeapon" class="form-select" style="max-width: 180px" aria-label="武器">
-                <option value="">全部武器 / Weapon</option>
+                <option value="">全部武器</option>
                 @foreach (var v in Values(Model.Characters.Select(c => c.Weapon)))
                 {
                     <option value="@v">@v</option>
@@ -54,8 +55,8 @@
                     @foreach (var c in Model.Characters)
                     {
                         <tr data-text="@($"{c.Name} {c.NameEn} {c.Tid}".ToLowerInvariant())" data-corp="@c.Manufacturer" data-element="@c.Element" data-weapon="@c.Weapon">
-                            <td>@c.Name <small class="text-muted ms-1">@c.NameEn · @c.Tid</small></td>
-                            <td><button type="button" class="btn btn-accent btn-sm" data-edit="@c.Csn">编辑 / Edit</button></td>
+                            <td>@c.Name <small class="text-muted ms-1">@c.Tid</small></td>
+                            <td><button type="button" class="btn btn-accent btn-sm" data-edit="@c.Csn"><span data-i18n="gm.edit">编辑</span></button></td>
                             <td>@c.Manufacturer</td>
                             <td>@c.Element</td>
                             <td>@c.Weapon</td>
@@ -77,12 +78,6 @@
         <div class="modal-content" id="charModalContent"></div>
     </div>
 </div>
-
-<style>
-    #charTable th, #charTable td { white-space: nowrap; }
-    #charTable thead th { position: sticky; top: 0; z-index: 1; }
-    #charModal .modal-content { background-color: var(--adminui-gray-dark); color: var(--adminui-light); }
-</style>
 
 <script>
     (function () {
@@ -121,7 +116,7 @@
                 content.innerHTML = await res.text();
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('charModal')).show();
             } catch (err) {
-                alert('加载失败 / Could not load this character: ' + err.message);
+                showNotification(i18n.t('gm.failed') + err.message, 'error');
             } finally {
                 button.disabled = false;
             }
@@ -138,7 +133,7 @@
                 if (!res.ok) throw new Error(res.status);
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error);
-                alert('已保存，请重新登录游戏 / Saved. Log in to the game again.');
+                sessionStorage.setItem('gmDone', '1');
                 location.reload();
             } catch (err) {
                 error.textContent = err.message;
