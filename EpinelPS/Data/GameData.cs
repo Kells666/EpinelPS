@@ -1012,7 +1012,7 @@ public class GameData
     }
     public CampaignStageRecord? GetStageData(int stage)
     {
-        return StageDataRecords[stage];
+        return StageDataRecords.TryGetValue(stage, out CampaignStageRecord? record) ? record : null;
     }
     public RewardRecord? GetRewardTableEntry(int rewardId)
     {

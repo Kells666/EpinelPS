@@ -17,7 +17,7 @@ public class StartFavoriteItemQuest : LobbyMessage
             Received = false
         };
 
-        user.FavoriteItemQuests.Add(newQuest);
+        if (user.FavoriteItemQuests.All(q => q.QuestId != req.FavoriteItemQuestId)) user.FavoriteItemQuests.Add(newQuest);
 
         JsonDb.Save();
 
