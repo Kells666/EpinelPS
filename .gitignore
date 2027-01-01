@@ -461,3 +461,5 @@ $RECYCLE.BIN/
 EpinelPS/Protos/allmsgs.proto
 # Built from game client files, not for publishing
 EpinelPS/Data/AdminItemNames.json
+# Game art for the admin panel, never uploaded
+/EpinelPS/wwwroot/admin/art/

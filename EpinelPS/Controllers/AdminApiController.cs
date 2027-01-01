@@ -420,7 +420,7 @@ public class AdminApiController(GameContext DbContext) : ControllerBase
     }
 
     /// <summary>Chinese and English display names of a locale key, for pages rendered on the server.</summary>
-    internal static (string Zh, string En) AdminNames(string? key)
+    public static (string Zh, string En) AdminNames(string? key)
     {
         if (string.IsNullOrEmpty(key)) return ("", "");
         string Name(string lang)

@@ -9,7 +9,7 @@
         <h3 class="mb-0" data-i18n="gm.tabChars">角色</h3>
     </div>
     <div class="card-body">
-        <p class="text-muted" data-i18n="gm.charHint">点「编辑」修改技能等级和超载装备。</p>
+        <p class="text-muted" data-i18n="gm.charHint">点角色头像，修改技能等级和超载装备。</p>
         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
             <input type="text" id="charSearch" class="form-control" style="max-width: 280px" autocomplete="off" placeholder="搜索名字或 ID" />
             <select id="charCorp" class="form-select" style="max-width: 170px" aria-label="厂商">
@@ -35,40 +35,16 @@
             </select>
             <span class="ms-auto text-muted" id="charCount"></span>
         </div>
-        <div class="table-responsive" style="max-height: 640px">
-            <table class="table table-hover align-middle mb-0" id="charTable">
-                <thead>
-                    <tr>
-                        <th>角色</th>
-                        <th></th>
-                        <th>厂商</th>
-                        <th>属性</th>
-                        <th>武器</th>
-                        <th>稀有度</th>
-                        <th>等级</th>
-                        <th>突破</th>
-                        <th>技能 1 / 2 / 爆裂</th>
-                        <th>超载装备</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var c in Model.Characters)
-                    {
-                        <tr data-text="@($"{c.Name} {c.NameEn} {c.Tid}".ToLowerInvariant())" data-corp="@c.Manufacturer" data-element="@c.Element" data-weapon="@c.Weapon">
-                            <td>@c.Name <small class="text-muted ms-1">@c.Tid</small></td>
-                            <td><button type="button" class="btn btn-accent btn-sm" data-edit="@c.Csn"><span data-i18n="gm.edit">编辑</span></button></td>
-                            <td>@c.Manufacturer</td>
-                            <td>@c.Element</td>
-                            <td>@c.Weapon</td>
-                            <td>@c.Rarity</td>
-                            <td>@c.Level @if (c.IsSynchro) { <small class="text-muted">同步</small> }</td>
-                            <td>@c.LimitBreak@(c.Core > 0 ? $" · 核心 {c.Core}" : "")</td>
-                            <td>@c.Skill1 / @c.Skill2 / @c.BurstSkill</td>
-                            <td>@c.GearCount</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="gm-chars" id="charTable">
+            @foreach (var c in Model.Characters)
+            {
+                <button type="button" class="gm-char" data-edit="@c.Csn" data-element-id="@c.ElementId" data-text="@($"{c.Name} {c.NameEn} {c.Tid}".ToLowerInvariant())" data-corp="@c.Manufacturer" data-element="@c.Element" data-weapon="@c.Weapon" title="@($"{c.Name} · {c.Tid} · {c.Rarity} · {c.Manufacturer} · {c.Element} · {c.Weapon}")">
+                    <partial name="_Portrait" model="c" />
+                    <strong>@c.Name</strong>
+                    <small>Lv.@c.Level@(c.IsSynchro ? " 同步" : "") · @(c.Core > 0 ? $"核心 {c.Core}" : $"突破 {c.LimitBreak}")</small>
+                    <small>技能 @c.Skill1 / @c.Skill2 / @c.BurstSkill@(c.GearCount > 0 ? $" · 超载 {c.GearCount}" : "")</small>
+                </button>
+            }
         </div>
     </div>
 </div>
@@ -83,7 +59,7 @@
     (function () {
         const search = document.getElementById('charSearch');
         const filters = { corp: document.getElementById('charCorp'), element: document.getElementById('charElement'), weapon: document.getElementById('charWeapon') };
-        const rows = [...document.querySelectorAll('#charTable tbody tr')];
+        const rows = [...document.querySelectorAll('#charTable [data-edit]')];
         const content = document.getElementById('charModalContent');
 
         function applyFilters() {
@@ -121,6 +97,13 @@
                 button.disabled = false;
             }
         });
+
+        // Opened from the home page with a character already picked
+        const wanted = new URLSearchParams(location.search).get('edit');
+        if (wanted) {
+            history.replaceState(null, '', location.pathname + '#chars');
+            window.addEventListener('load', () => document.querySelector('#charTable [data-edit="' + CSS.escape(wanted) + '"]')?.click());
+        }
 
         content.addEventListener('submit', async e => {
             e.preventDefault();

@@ -20,7 +20,7 @@
         || path.StartsWith("/admin/Users/Messenger", StringComparison.OrdinalIgnoreCase);
     string On(string url) => path.TrimEnd('/').Equals(url, StringComparison.OrdinalIgnoreCase) ? "active" : "";
 }
-<div class="gm-shell">
+<div class="gm-shell @(ViewData["Hero"] != null ? "gm-with-hero" : "")">
     <header class="gm-side" id="gmSide">
         <a class="gm-brand" href="/admin/dashboard" data-i18n="app.name">胜利女神控制台</a>
         <button type="button" class="gm-menu" aria-expanded="false" aria-controls="gmNav" onclick="this.setAttribute('aria-expanded', document.getElementById('gmSide').classList.toggle('open'))"><i class="fas fa-bars" aria-hidden="true"></i><span data-i18n="gm.menu">菜单</span></button>

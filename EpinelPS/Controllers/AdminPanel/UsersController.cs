@@ -181,7 +181,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
     // The unreleased Dorothy only has data for five skill levels, a higher one points at nothing
     private static int MaxSkillLevel(int tid) => tid == 2500601 ? 5 : 10;
 
-    private static ModUserCharacterModel BuildCharacterRow(User user, CharacterModel character)
+    internal static ModUserCharacterModel BuildCharacterRow(User user, CharacterModel character)
     {
         GameData.Instance.CharacterTable.TryGetValue(character.Tid, out var record);
         var (name, nameEn) = AdminApiController.AdminNames(record?.NameLocalkey);
@@ -202,6 +202,7 @@ public class UsersController(ILogger<UsersController> logger, GameContext dbCont
             NameEn = nameEn,
             Manufacturer = record == null ? "" : AdminApiController.AdminNames("Locale_System:COMPANY_" + record.Corporation).Zh,
             Element = element,
+            ElementId = record?.ElementId is { Length: > 0 } ids ? ids[0] : 0,
             Weapon = weapon,
             Rarity = record?.OriginalRare.ToString() ?? "",
             Level = user.GetCharacterLevel(character.Csn, character.Level),

@@ -413,7 +413,7 @@
     "tabItems": "物品",
     "tabAccount": "账号",
     "relogin": "修改之后，请重新登录游戏才能看到变化。",
-    "charHint": "点「编辑」修改技能等级和超载装备。",
+    "charHint": "点角色头像，修改技能等级和超载装备。",
     "edit": "编辑",
     "batchTitle": "一次修改全部角色",
     "level": "等级",
@@ -597,6 +597,18 @@
         "cube": "魔方不能修改",
         "overload": "超载装备，不能修改"
       }
+    },
+    "factSynchro": "最高等级",
+    "home": {
+      "allItems": "全部货币和物品",
+      "play": "播放背景",
+      "pause": "暂停背景",
+      "team": "主线队伍",
+      "allChars": "全部角色",
+      "change": "更改",
+      "do": "常用操作",
+      "now": "现在有",
+      "howMany": "要加多少"
     }
   }
 }

@@ -1,37 +1,167 @@
+@using EpinelPS.Controllers
+@using EpinelPS.Models.Admin
 @{
     ViewData["Title"] = "首页";
+    ViewData["Hero"] = true;
     var players = JsonDb.Instance.Users;
     var player = players.Count == 1 ? players[0] : null;
     string page = player == null ? "/admin/Users/" : "/admin/Users/Modify/" + player.ID;
+    var team = ViewData["Team"] as List<ModUserCharacterModel> ?? [];
+    var open = EventOverview.All().Where(e => JsonDb.Instance.ActiveEventBannerIds.Contains(e.BannerId)).ToList();
+    // The ones used most first; the rest are on the currency page
+    CurrencyType[] money = [CurrencyType.FreeCash, CurrencyType.ChargeCash, CurrencyType.CharPremiumTicket, CurrencyType.CharCustomizeTicket, CurrencyType.Gold,
+        CurrencyType.CharacterExp, CurrencyType.CharacterExp2, CurrencyType.DissolutionPoint, CurrencyType.SilverMileageTicket, CurrencyType.GoldMileageTicket];
 }
 
-<div class="adminui-dashboard">
-    <div class="gm-hero">
+<section class="gm-hero">
+    <video id="heroMovie" src="/admin/art/banner.mp4" poster="/admin/art/banner.jpg" muted loop playsinline tabindex="-1" aria-hidden="true"></video>
+    <button type="button" class="gm-hero-play" id="heroPlay" hidden><i aria-hidden="true"></i></button>
+    <div class="gm-hero-in">
         @if (player != null)
         {
             <h1>@(ViewData["Nickname"] ?? player.ID)</h1>
+            <p>UID @player.ID</p>
             <dl class="gm-facts">
                 <div><dt data-i18n="gm.factLevel">指挥官等级</dt><dd>@player.userPointData.UserLevel</dd></div>
                 <div><dt data-i18n="gm.factStory">主线章节</dt><dd>@(player.LastNormalStageCleared / 1000 % 1000)</dd></div>
                 <div><dt data-i18n="gm.factChars">角色</dt><dd>@player.Characters.Count</dd></div>
+                <div><dt data-i18n="gm.factSynchro">最高等级</dt><dd>@(player.Characters.Count == 0 ? 0 : player.Characters.Max(c => player.GetCharacterLevel(c.Csn, c.Level)))</dd></div>
                 <div><dt data-i18n="gm.packs">付费商店礼包</dt><dd data-i18n="@(player.AutoCashPacks ? "gm.on" : "gm.off")">@(player.AutoCashPacks ? "已开启" : "未开启")</dd></div>
             </dl>
         }
         else
         {
-            <h1 data-i18n="gm.navHome">首页</h1>
+            <h1 data-i18n="app.name">胜利女神控制台</h1>
             <dl class="gm-facts"><div><dt data-i18n="dashboard.statsCards.users">注册用户</dt><dd>@players.Count</dd></div></dl>
         }
     </div>
+</section>
 
-    <div class="gm-tiles">
-        <a class="gm-tile gm-first" href="/admin/Mail"><i class="fas fa-envelope" aria-hidden="true"></i><strong data-i18n="gm.navMail">发邮件</strong><small data-i18n="gm.tileMail">搜索中文名，发送物品</small></a>
-        <a class="gm-tile" href="@(page)#chars"><i class="fas fa-users" aria-hidden="true"></i><strong data-i18n="gm.tabChars">角色</strong><small data-i18n="gm.tileChars">等级、技能、超载装备</small></a>
-        <a class="gm-tile" href="@(page)#rewards"><i class="fas fa-gift" aria-hidden="true"></i><strong data-i18n="gm.tabRewards">福利</strong><small data-i18n="gm.tileRewards">礼包、30 天补给品</small></a>
-        <a class="gm-tile" href="@(page)#progress"><i class="fas fa-flag-checkered" aria-hidden="true"></i><strong data-i18n="gm.tabProgress">进度</strong><small data-i18n="gm.tileProgress">收集品、迷失地区、关卡</small></a>
-        <a class="gm-tile" href="@(page)#items"><i class="fas fa-box-open" aria-hidden="true"></i><strong data-i18n="gm.tabItems">物品</strong><small data-i18n="gm.tileItems">货币、材料、单个物品</small></a>
-        <a class="gm-tile" href="/admin/Search"><i class="fas fa-search" aria-hidden="true"></i><strong data-i18n="gm.idSearch">ID 查询</strong><small data-i18n="gm.tileSearch">按中文名查 ID</small></a>
-        <a class="gm-tile" href="/admin/Events"><i class="fas fa-calendar-alt" aria-hidden="true"></i><strong data-i18n="nav.events">活动</strong><small data-i18n="gm.tileEvents">选择开放的活动</small></a>
-        <a class="gm-tile" href="/admin/SoloRaid"><i class="fas fa-dragon" aria-hidden="true"></i><strong data-i18n="gm.navRaid">单人突袭</strong><small data-i18n="gm.tileRaid">选择当前 Boss</small></a>
+<div class="gm-home">
+    @if (player != null)
+    {
+        <section class="gm-home-money">
+            <h2><span data-i18n="gm.currency">货币</span><a href="/admin/Users/Items/@player.ID" data-i18n="gm.home.allItems">全部货币和物品</a></h2>
+            <div class="gm-money">
+                @foreach (var type in money)
+                {
+                    GameData.Instance.CurrencyTable.TryGetValue(type, out var record);
+                    var (zh, en) = AdminApiController.AdminNames(record?.NameLocalkey);
+                    bool paid = type == CurrencyType.ChargeCash;
+                    <button type="button" data-money="@((int)type)" data-icon="@record?.ResourceId">
+                        <img src="/admin/art/icons/@(record?.ResourceId).webp" alt="" onerror="this.remove()" />
+                        <span><span class="only-zh">@(zh)@(paid ? "（付费）" : "")</span><span class="only-other">@(en)@(paid ? " (paid)" : "")</span></span>
+                        <strong>@player.Currency.GetValueOrDefault(type).ToString("N0")</strong>
+                        <i class="fas fa-plus" aria-hidden="true"></i>
+                    </button>
+                }
+            </div>
+        </section>
+
+    }
+
+    <div class="gm-home-two">
+        @if (team.Count > 0)
+        {
+            <section class="gm-home-team">
+                <h2><span data-i18n="gm.home.team">主线队伍</span><a href="@(page)#chars" data-i18n="gm.home.allChars">全部角色</a></h2>
+                <div class="gm-team">
+                    @foreach (var c in team)
+                    {
+                        <a class="gm-char" href="@(page)?edit=@c.Csn#chars" data-element-id="@c.ElementId">
+                            <partial name="_Portrait" model="c" />
+                            <strong><span class="only-zh">@c.Name</span><span class="only-other">@c.NameEn</span></strong>
+                            <small>Lv.@c.Level</small>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+
+    <section>
+        <h2><span data-i18n="gm.ev.on">正在开放</span><a href="/admin/Events" data-i18n="gm.home.change">更改</a></h2>
+        <div class="gm-open">
+            @foreach (var e in open.Take(6))
+            {
+                <a href="/admin/Events"><strong>@e.Title</strong><small><span class="only-zh">@string.Join("、", e.Characters.Select(c => c.Zh))</span><span class="only-other">@string.Join(", ", e.Characters.Select(c => c.En))</span></small></a>
+            }
+            @if (open.Count == 0) { <p class="text-muted mb-0" data-i18n="gm.ev.none"></p> }
+        </div>
+    </section>
     </div>
+
+    <section>
+        <h2><span data-i18n="gm.home.do">常用操作</span></h2>
+        <div class="gm-tiles">
+            <a href="/admin/Mail"><i class="fas fa-envelope" aria-hidden="true"></i><strong data-i18n="gm.navMail">发邮件</strong><small data-i18n="gm.tileMail">搜索中文名，发送物品</small></a>
+            <a href="@(page)#rewards"><i class="fas fa-gift" aria-hidden="true"></i><strong data-i18n="gm.tabRewards">福利</strong><small data-i18n="gm.tileRewards">礼包、30 天补给品</small></a>
+            <a href="@(page)#progress"><i class="fas fa-flag-checkered" aria-hidden="true"></i><strong data-i18n="gm.tabProgress">进度</strong><small data-i18n="gm.tileProgress">收集品、迷失地区、关卡</small></a>
+            <a href="@(page)#items"><i class="fas fa-box-open" aria-hidden="true"></i><strong data-i18n="gm.tabItems">物品</strong><small data-i18n="gm.tileItems">货币、材料、单个物品</small></a>
+            <a href="/admin/Search"><i class="fas fa-search" aria-hidden="true"></i><strong data-i18n="gm.idSearch">ID 查询</strong><small data-i18n="gm.tileSearch">按中文名查 ID</small></a>
+            <a href="/admin/SoloRaid"><i class="fas fa-dragon" aria-hidden="true"></i><strong data-i18n="gm.navRaid">单人突袭</strong><small data-i18n="gm.tileRaid">选择当前 Boss</small></a>
+        </div>
+    </section>
 </div>
+
+@if (player != null)
+{
+    <dialog class="gm-inv-ask" id="moneyAsk" aria-labelledby="moneyName">
+        <form method="dialog">
+            <h3 id="moneyName"></h3>
+            <p><span data-i18n="gm.home.now">现在有</span> <span id="moneyNow"></span></p>
+            <label class="form-label" for="moneyAmount" data-i18n="gm.home.howMany">要加多少</label>
+            <input type="number" id="moneyAmount" class="form-control mb-4" min="1" max="999999999999" step="1" required autocomplete="off" />
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="moneyCancel" data-i18n="common.cancel">取消</button>
+                <button type="submit" class="btn btn-primary" data-i18n="gm.add">添加</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            // Banner: moves by default, stays still if the computer asks for less motion or the button was pressed
+            const movie = document.getElementById('heroMovie'), play = document.getElementById('heroPlay');
+            let still = localStorage.getItem('gmStill') ? localStorage.getItem('gmStill') === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const show = () => {
+                play.title = i18n.t(still ? 'gm.home.play' : 'gm.home.pause');
+                play.setAttribute('aria-label', play.title);
+                play.classList.toggle('still', still);
+                if (still) movie.pause(); else movie.play().catch(() => { });
+            };
+            movie.addEventListener('loadeddata', () => { play.hidden = false; });
+            play.onclick = () => { still = !still; localStorage.setItem('gmStill', still ? '1' : '0'); show(); };
+            window.addEventListener('adminui:languageChanged', show);
+            show();
+
+            const ask = document.getElementById('moneyAsk');
+            if (!ask) return;
+            let picked;
+            document.querySelectorAll('[data-money]').forEach(b => b.onclick = () => {
+                picked = b;
+                document.getElementById('moneyName').textContent = b.querySelector('span').innerText.trim();
+                document.getElementById('moneyNow').textContent = b.querySelector('strong').textContent;
+                document.getElementById('moneyAmount').value = '';
+                ask.showModal();
+            });
+            document.getElementById('moneyCancel').onclick = () => ask.close();
+            ask.querySelector('form').onsubmit = async e => {
+                e.preventDefault();
+                const add = ask.querySelector('[type=submit]');
+                add.disabled = true;
+                try {
+                    const res = await fetch('/admin/Users/Currency/@player?.ID', { method: 'POST', body: new URLSearchParams({ ToModify: picked.dataset.money, Amount: document.getElementById('moneyAmount').value }) });
+                    if (!res.ok || !res.url.includes('/Currency/')) throw new Error(res.status);
+                    const number = picked.querySelector('strong');
+                    number.textContent = (Number(number.textContent.replace(/\D/g, '')) + Number(document.getElementById('moneyAmount').value)).toLocaleString('en-US');
+                    ask.close();
+                    showNotification(i18n.t('gm.done') + ' ' + i18n.t('gm.relogin'), 'success');
+                } catch (err) {
+                    showNotification(i18n.t('gm.failed') + err.message, 'error');
+                } finally { add.disabled = false; }
+            };
+        })();
+    </script>
+}

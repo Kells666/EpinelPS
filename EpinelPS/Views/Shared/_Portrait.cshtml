@@ -1,0 +1,3 @@
+@model EpinelPS.Models.Admin.ModUserCharacterModel
+@* The picture is the game's own card art, kept under the character's first ID. Characters without one show their first letter. *@
+<span class="gm-face"><img src="/admin/art/cards/@(Model.Tid / 100 * 100 + 1).webp" alt="" loading="lazy" onerror="this.remove()" /><b aria-hidden="true">@(Model.Name.Length > 0 ? Model.Name[..1] : "?")</b></span>

@@ -80,9 +80,31 @@ public class AdminController(ILogger<AdminController> logger) : Controller
         // The nickname is kept in the account database, not in the save
         var players = JsonDb.Instance.Users;
         if (players.Count == 1)
-            ViewData["Nickname"] = HttpContext.RequestServices.GetRequiredService<GameContext>().Users.Find(players[0].ID)?.Nickname;
+        {
+            var player = players[0];
+            // The team picked for the campaign, in its own order
+            var team = player.UserTeams.TryGetValue(1, out var campaign)
+                ? campaign.Teams.FirstOrDefault(t => t.TeamNumber == campaign.LastContentsTeamNumber) ?? campaign.Teams.FirstOrDefault() : null;
+            ViewData["Team"] = (team?.Slots.OrderBy(t => t.Slot).Select(t => player.Characters.FirstOrDefault(c => c.Csn == t.Value)) ?? [])
+                .OfType<CharacterModel>().Select(c => UsersController.BuildCharacterRow(player, c)).ToList();
+            ViewData["Nickname"] = HttpContext.RequestServices.GetRequiredService<GameContext>().Users.Find(player.ID)?.Nickname;
+        }
         return View();
     }
+
+    /// <summary>The launcher's background, so a new banner there also shows in the panel. Also used by the sign-in page.</summary>
+    [Route("art/banner.{kind}")]
+    public IActionResult Banner(string kind)
+    {
+        string? file = kind switch { "jpg" => "still.jpg", "mp4" => "loop.mp4", _ => null };
+        if (file == null) return NotFound();
+        string path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "EpinelPSLauncher", "background", file));
+        if (!System.IO.File.Exists(path)) return NotFound();
+        Response.Headers.CacheControl = "no-cache";
+        return PhysicalFile(path, kind == "jpg" ? "image/jpeg" : "video/mp4", System.IO.File.GetLastWriteTimeUtc(path),
+            new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{System.IO.File.GetLastWriteTimeUtc(path).Ticks:x}\""), enableRangeProcessing: true);
+    }
+
     [Route("Events")]
     public IActionResult Events()
     {

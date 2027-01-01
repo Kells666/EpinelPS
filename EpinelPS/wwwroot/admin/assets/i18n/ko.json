@@ -319,7 +319,7 @@
     "tabItems": "Items",
     "tabAccount": "Account",
     "relogin": "Log in to the game again to see your changes.",
-    "charHint": "Click Edit to change skill levels and overload gear.",
+    "charHint": "캐릭터를 클릭하면 스킬 레벨과 오버로드 장비를 변경할 수 있습니다.",
     "edit": "Edit",
     "batchTitle": "Change all characters at once",
     "level": "Level",
@@ -503,6 +503,18 @@
         "cube": "Cubes cannot be changed",
         "overload": "Overload gear, cannot be changed"
       }
+    },
+    "factSynchro": "최고 레벨",
+    "home": {
+      "allItems": "모든 재화와 아이템",
+      "play": "배경 재생",
+      "pause": "배경 정지",
+      "team": "캠페인 스쿼드",
+      "allChars": "모든 니케",
+      "change": "변경",
+      "do": "자주 쓰는 기능",
+      "now": "보유량",
+      "howMany": "추가할 수량"
     }
   }
 }

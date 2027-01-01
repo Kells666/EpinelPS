@@ -412,7 +412,7 @@
     "tabItems": "Items",
     "tabAccount": "Account",
     "relogin": "Log in to the game again to see your changes.",
-    "charHint": "Click Edit to change skill levels and overload gear.",
+    "charHint": "Click a character to change skill levels and overload gear.",
     "edit": "Edit",
     "batchTitle": "Change all characters at once",
     "level": "Level",
@@ -596,6 +596,18 @@
         "cube": "Cubes cannot be changed",
         "overload": "Overload gear, cannot be changed"
       }
+    },
+    "factSynchro": "Highest level",
+    "home": {
+      "allItems": "All currency and items",
+      "play": "Play background",
+      "pause": "Pause background",
+      "team": "Campaign team",
+      "allChars": "All characters",
+      "change": "Change",
+      "do": "Often used",
+      "now": "You have",
+      "howMany": "How many to add"
     }
   }
 }
